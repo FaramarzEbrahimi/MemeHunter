@@ -1,13 +1,27 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# ADVANCED PROBABILITY ENGINE
+# PROBABILITY ENGINE V2
+# Funding + OI + Pump Exhaustion
 # ============================================================
+
 
 from config import MIN_SIGNAL_SCORE
 
 
+from exhaustion import detect_pump_exhaustion
 
-def calculate_probability(indicators, market_data=None):
+
+
+
+
+# ------------------------------------------------------------
+# Calculate LONG / SHORT Probability
+# ------------------------------------------------------------
+
+def calculate_probability(
+        indicators,
+        market_data=None
+):
 
 
     long_score = 0
@@ -21,9 +35,12 @@ def calculate_probability(indicators, market_data=None):
 
 
 
-    # ============================
-    # RSI
-    # ============================
+
+
+    # ----------------------------
+    # RSI ANALYSIS
+    # ----------------------------
+
 
     rsi = indicators.get(
         "rsi",
@@ -31,18 +48,24 @@ def calculate_probability(indicators, market_data=None):
     )
 
 
+
     if rsi < 30:
 
+
         long_score += 20
+
 
         long_reasons.append(
             "RSI Oversold"
         )
 
 
+
     elif rsi > 70:
 
+
         short_score += 20
+
 
         short_reasons.append(
             "RSI Overbought"
@@ -50,27 +73,38 @@ def calculate_probability(indicators, market_data=None):
 
 
 
-    # ============================
+
+
+
+
+    # ----------------------------
     # EMA TREND
-    # ============================
+    # ----------------------------
+
 
     trend = indicators.get(
         "ema_trend"
     )
 
 
+
     if trend == "BULLISH":
 
+
         long_score += 20
+
 
         long_reasons.append(
             "Bullish EMA"
         )
 
 
+
     elif trend == "BEARISH":
 
+
         short_score += 20
+
 
         short_reasons.append(
             "Bearish EMA"
@@ -78,9 +112,14 @@ def calculate_probability(indicators, market_data=None):
 
 
 
-    # ============================
-    # VOLUME
-    # ============================
+
+
+
+
+    # ----------------------------
+    # VOLUME SPIKE
+    # ----------------------------
+
 
     if indicators.get(
         "volume_spike",
@@ -88,9 +127,11 @@ def calculate_probability(indicators, market_data=None):
     ):
 
 
+
         long_score += 10
 
         short_score += 10
+
 
 
         long_reasons.append(
@@ -104,75 +145,145 @@ def calculate_probability(indicators, market_data=None):
 
 
 
-    # ============================
-    # FUNDING RATE
-    # ============================
+
+
+
+
+    # ----------------------------
+    # FUNDING + OI
+    # ----------------------------
+
 
     if market_data:
 
 
+
         funding = market_data.get(
-            "funding",
-            0
+            "funding"
         )
-
-
-        if funding < -0.0005:
-
-
-            long_score += 20
-
-            long_reasons.append(
-                "Negative Funding Crowd"
-            )
-
-
-
-        elif funding > 0.0005:
-
-
-            short_score += 20
-
-            short_reasons.append(
-                "Positive Funding Crowd"
-            )
-
-
-
-    # ============================
-    # OPEN INTEREST
-    # ============================
 
 
         oi_change = market_data.get(
-            "oi_change",
-            0
+            "oi_change"
         )
 
 
-        if oi_change > 0:
 
-
-            long_score += 10
-
-            short_score += 10
+        if funding is not None:
 
 
 
-            long_reasons.append(
-                "OI Increasing"
+            if funding < 0:
+
+
+                long_score += 15
+
+
+                long_reasons.append(
+                    "Negative Funding Crowd"
+                )
+
+
+
+            elif funding > 0:
+
+
+                short_score += 15
+
+
+                short_reasons.append(
+                    "Positive Funding Crowd"
+                )
+
+
+
+
+
+
+        if oi_change is not None:
+
+
+
+            if oi_change > 0:
+
+
+                long_score += 10
+
+
+                short_score += 10
+
+
+
+                long_reasons.append(
+                    "OI Increasing"
+                )
+
+
+                short_reasons.append(
+                    "OI Increasing"
+                )
+
+
+
+
+
+
+    # ----------------------------
+    # PUMP EXHAUSTION
+    # ----------------------------
+
+
+    if market_data:
+
+
+        df = market_data.get(
+            "df"
+        )
+
+
+
+        if df is not None:
+
+
+
+            exhaustion = detect_pump_exhaustion(
+                df
             )
 
 
-            short_reasons.append(
-                "OI Increasing"
+
+            score = exhaustion.get(
+                "score",
+                0
             )
 
 
 
-    # ============================
-    # FINAL
-    # ============================
+            if score > 0:
+
+
+                short_score += score
+
+
+
+                short_reasons.extend(
+
+                    exhaustion.get(
+                        "reasons",
+                        []
+                    )
+
+                )
+
+
+
+
+
+
+
+    # ----------------------------
+    # FINAL RESULT
+    # ----------------------------
 
 
     return {
@@ -184,13 +295,16 @@ def calculate_probability(indicators, market_data=None):
         ),
 
 
+
         "short_probability": min(
             short_score,
             100
         ),
 
 
+
         "long_reasons": long_reasons,
+
 
 
         "short_reasons": short_reasons
@@ -200,16 +314,30 @@ def calculate_probability(indicators, market_data=None):
 
 
 
+
+
+
+
+# ------------------------------------------------------------
+# Signal Filter
+# ------------------------------------------------------------
+
 def get_signal(probability):
 
 
+
     long_score = probability[
+
         "long_probability"
+
     ]
 
 
+
     short_score = probability[
+
         "short_probability"
+
     ]
 
 
@@ -218,23 +346,34 @@ def get_signal(probability):
 
         long_score >= MIN_SIGNAL_SCORE
 
-        and long_score > short_score
+        and
+
+        long_score > short_score
 
     ):
+
+
 
         return "LONG"
 
 
 
-    if (
+
+    elif (
 
         short_score >= MIN_SIGNAL_SCORE
 
-        and short_score > long_score
+        and
+
+        short_score > long_score
 
     ):
 
+
+
         return "SHORT"
+
+
 
 
 
