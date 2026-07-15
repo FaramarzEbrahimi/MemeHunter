@@ -1,116 +1,212 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# MARKET SCANNER
-# DEV MODE SUPPORT
+# MARKET SCANNER V2
+# BINANCE FUTURES TOP GAINER / LOSER
 # ============================================================
 
 
-import requests
-
-
-from config import (
-    BINANCE_FUTURES_URL,
-    DEV_MODE,
-    TEST_SYMBOLS
+from api.futures_scanner import (
+    get_top_gainers,
+    get_top_losers
 )
 
 
 
+# ------------------------------------------------------------
+# Remove unwanted symbols
+# ------------------------------------------------------------
 
 
-def get_all_symbols():
+BLACKLIST = [
+
+    "BTCUSDT",
+    "ETHUSDT",
+    "BNBUSDT",
+    "SOLUSDT",
+    "USDCUSDT"
+
+]
 
 
-    url = (
 
-        BINANCE_FUTURES_URL
 
-        +
 
-        "/fapi/v1/ticker/24hr"
+# ------------------------------------------------------------
+# Fast Candidate Filter
+# ------------------------------------------------------------
+
+
+def fast_filter(item):
+
+
+    symbol = item["symbol"]
+
+
+    if symbol in BLACKLIST:
+
+        return False
+
+
+
+    change = item.get(
+        "change",
+        0
+    )
+
+
+
+    # فقط حرکت‌های مهم
+
+    if abs(change) < 5:
+
+        return False
+
+
+
+    return True
+
+
+
+
+
+# ------------------------------------------------------------
+# Main Scanner
+# ------------------------------------------------------------
+
+
+def scan_market():
+
+
+    candidates = []
+
+
+
+    print()
+
+    print(
+        "🔥 BINANCE FUTURES SCANNER"
+    )
+
+    print(
+        "=" * 55
+    )
+
+
+
+    # -----------------------------
+    # Top Gainers
+    # -----------------------------
+
+
+    gainers = get_top_gainers(
+
+        50
 
     )
 
 
-    try:
 
+    print(
 
-        data = requests.get(
+        "Top Gainers:",
 
-            url,
+        len(gainers)
 
-            timeout=20
-
-        ).json()
-
-
-
-        symbols = []
+    )
 
 
 
-        for item in data:
+
+    # -----------------------------
+    # Top Losers
+    # -----------------------------
 
 
-            symbol = item["symbol"]
+    losers = get_top_losers(
 
+        50
 
-
-            if symbol.endswith("USDT"):
-
-
-                symbols.append(
-
-                    {
-
-                    "symbol": symbol,
-
-
-                    "change": float(
-
-                        item["priceChangePercent"]
-
-                    ),
-
-
-                    "volume": float(
-
-                        item["quoteVolume"]
-
-                    )
-
-                    }
-
-                )
+    )
 
 
 
-        return symbols
+    print(
 
+        "Top Losers:",
 
+        len(losers)
 
-    except Exception as e:
-
-
-        print(
-
-            "SYMBOL ERROR:",
-
-            e
-
-        )
-
-
-        return []
+    )
 
 
 
 
 
+    for item in gainers:
+
+
+        if fast_filter(item):
+
+
+            candidates.append({
+
+                "symbol": item["symbol"],
+
+                "type": "PUMP",
+
+                "change": item["change"]
+
+            })
 
 
 
-def scan_market():
+
+
+    for item in losers:
+
+
+        if fast_filter(item):
+
+
+            candidates.append({
+
+                "symbol": item["symbol"],
+
+                "type": "DUMP",
+
+                "change": item["change"]
+
+            })
+
+
+
+
+
+
+    # حذف تکراری‌ها
+
+
+    final = []
+
+
+    seen = set()
+
+
+
+    for item in candidates:
+
+
+        if item["symbol"] not in seen:
+
+
+            final.append(item)
+
+
+            seen.add(
+                item["symbol"]
+            )
+
+
 
 
 
@@ -118,59 +214,29 @@ def scan_market():
 
     print(
 
-        "🔥 MEMEHUNTER MARKET SCANNER"
+        "Final Candidates:",
 
-    )
-
-    print(
-
-        "=" * 55
+        len(final)
 
     )
 
 
 
+    for x in final[:20]:
 
-    if DEV_MODE:
 
+        print(
 
-        symbols = [
+            x["symbol"],
 
-            {
+            x["type"],
 
-            "symbol": s,
+            x["change"],
 
-            "change": 0,
+            "%"
 
-            "volume": 0
-
-            }
-
-            for s in TEST_SYMBOLS
-
-        ]
+        )
 
 
 
-    else:
-
-
-        symbols = get_all_symbols()
-
-
-
-
-
-    print(
-
-        "Analyzing:",
-
-        len(symbols),
-
-        "symbols"
-
-    )
-
-
-
-    return symbols
+    return final
