@@ -1,6 +1,7 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# MAIN ENGINE V5
+# MAIN ENGINE V6
+# + CONTEXT ENGINE
 # + LIQUIDATION ENGINE
 # ============================================================
 
@@ -8,7 +9,10 @@
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 
-from config import MAX_WORKERS, TIMEFRAMES
+from config import (
+    MAX_WORKERS,
+    TIMEFRAMES
+)
 
 
 from scanner import scan_market
@@ -53,9 +57,10 @@ from liquidation import detect_liquidation_pressure
 
 
 
-# ------------------------------------------------------------
-# Analyze Coin
-# ------------------------------------------------------------
+# ============================================================
+# ANALYZE COIN
+# ============================================================
+
 
 def analyze_coin(symbol):
 
@@ -82,13 +87,11 @@ def analyze_coin(symbol):
 
 
 
-
         indicators = analyze_indicators(
 
             df
 
         )
-
 
 
 
@@ -119,13 +122,17 @@ def analyze_coin(symbol):
 
 
 
-        # Engines
+        # ====================================================
+        # EXTRA ENGINES
+        # ====================================================
+
 
         whale = analyze_whale_pressure(
 
             df
 
         )
+
 
 
         exhaustion = detect_pump_exhaustion(
@@ -135,12 +142,12 @@ def analyze_coin(symbol):
         )
 
 
+
         liquidation = detect_liquidation_pressure(
 
             df
 
         )
-
 
 
 
@@ -177,13 +184,21 @@ def analyze_coin(symbol):
 
 
 
+        # ====================================================
+        # IMPORTANT:
+        # SEND DF TO CONTEXT ENGINE
+        # ====================================================
+
+
         result = analyze_symbol(
 
             symbol,
 
             indicators,
 
-            market_data
+            market_data,
+
+            df
 
         )
 
@@ -217,9 +232,10 @@ def analyze_coin(symbol):
 
 
 
-# ------------------------------------------------------------
-# RUN
-# ------------------------------------------------------------
+# ============================================================
+# RUN ENGINE
+# ============================================================
+
 
 def run():
 
@@ -237,7 +253,9 @@ def run():
 
 
 
+
     symbols_data = scan_market()
+
 
 
 
@@ -248,6 +266,7 @@ def run():
         for x in symbols_data
 
     ]
+
 
 
 
@@ -281,6 +300,7 @@ def run():
 
         tasks = [
 
+
             executor.submit(
 
                 analyze_coin,
@@ -289,9 +309,12 @@ def run():
 
             )
 
+
             for symbol in symbols
 
         ]
+
+
 
 
 
@@ -305,6 +328,7 @@ def run():
 
             if data:
 
+
                 results.append(data)
 
 
@@ -314,7 +338,9 @@ def run():
 
 
 
+
     final_results = []
+
 
 
 
@@ -331,6 +357,7 @@ def run():
 
 
         if signal["signal"] != "NO TRADE":
+
 
 
             item["final"] = signal
@@ -354,7 +381,6 @@ def run():
 
 
 
-
     print()
 
     print(
@@ -363,11 +389,13 @@ def run():
 
     )
 
+
     print(
 
         "=" * 60
 
     )
+
 
 
 
@@ -398,11 +426,13 @@ def run():
 
         print()
 
+
         print(
 
             item["symbol"]
 
         )
+
 
 
         print(
@@ -412,6 +442,7 @@ def run():
             final["signal"]
 
         )
+
 
 
         print(
@@ -425,6 +456,7 @@ def run():
         )
 
 
+
         print(
 
             "STATUS:",
@@ -432,6 +464,7 @@ def run():
             final["quality"]
 
         )
+
 
 
         print(
@@ -444,11 +477,13 @@ def run():
 
 
 
+
         plan = create_trade_plan(
 
             final["signal"]
 
         )
+
 
 
         if plan:
