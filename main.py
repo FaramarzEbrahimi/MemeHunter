@@ -1,6 +1,7 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# MAIN ENGINE + FINAL SIGNAL
+# MAIN ENGINE V4
+# FINAL SIGNAL + QUALITY FILTER
 # ============================================================
 
 
@@ -37,10 +38,14 @@ from risk import (
 )
 
 
+from filter import filter_signals
+
+
+
 
 
 # ------------------------------------------------------------
-# Analyze Coin
+# Analyze Single Symbol
 # ------------------------------------------------------------
 
 def analyze_coin(symbol):
@@ -66,6 +71,8 @@ def analyze_coin(symbol):
 
 
 
+
+
         indicators = analyze_indicators(
 
             df
@@ -79,7 +86,6 @@ def analyze_coin(symbol):
             symbol
 
         )
-
 
 
         oi = get_open_interest(
@@ -106,9 +112,15 @@ def analyze_coin(symbol):
             "open_interest": oi,
 
 
-            "oi_change": oi_change
+            "oi_change": oi_change,
+
+
+            "df": df
 
         }
+
+
+
 
 
 
@@ -128,13 +140,19 @@ def analyze_coin(symbol):
 
 
 
+
+
     except Exception as e:
 
 
         print(
+
             "ERROR:",
+
             symbol,
+
             e
+
         )
 
 
@@ -145,8 +163,9 @@ def analyze_coin(symbol):
 
 
 
+
 # ------------------------------------------------------------
-# Run
+# RUN ENGINE
 # ------------------------------------------------------------
 
 def run():
@@ -171,23 +190,34 @@ def run():
 
     symbols = [
 
+
         x["symbol"]
 
+
         for x in symbols_data
+
 
     ]
 
 
 
     print(
+
         "Analyzing:",
+
         len(symbols),
+
         "symbols"
+
     )
 
 
 
+
+
     results = []
+
+
 
 
 
@@ -199,7 +229,7 @@ def run():
 
 
 
-        jobs = [
+        tasks = [
 
             executor.submit(
 
@@ -209,21 +239,25 @@ def run():
 
             )
 
+
             for symbol in symbols
 
         ]
 
 
 
-        for job in as_completed(jobs):
+
+        for task in as_completed(tasks):
 
 
-            data = job.result()
+            data = task.result()
 
 
             if data:
 
+
                 results.append(data)
+
 
 
 
@@ -236,11 +270,13 @@ def run():
     for item in results:
 
 
+
         signal = final_signal(
 
             item
 
         )
+
 
 
         if signal["signal"] != "NO TRADE":
@@ -249,28 +285,22 @@ def run():
             item["final"] = signal
 
 
-            final_results.append(
-
-                item
-
-            )
+            final_results.append(item)
 
 
 
 
 
-    # مرتب سازی بر اساس قدرت سیگنال
 
+    # Quality Filter
 
-    final_results.sort(
+    final_results = filter_signals(
 
-        key=lambda x:
-
-        x["final"]["score"],
-
-        reverse=True
+        final_results
 
     )
+
+
 
 
 
@@ -279,12 +309,34 @@ def run():
     print()
 
     print(
-        "🔥 MEMEHUNTER FINAL SIGNALS"
+
+        "🔥 MEMEHUNTER TRADE RADAR"
+
     )
 
     print(
+
         "=" * 60
+
     )
+
+
+
+
+
+    if not final_results:
+
+
+        print(
+
+            "NO HIGH QUALITY SIGNAL"
+
+        )
+
+        return
+
+
+
 
 
 
@@ -297,34 +349,52 @@ def run():
 
         print()
 
+
         print(
+
             item["symbol"]
+
         )
 
 
         print(
+
             "SIDE:",
+
             final["signal"]
+
         )
 
 
         print(
+
             "PROBABILITY:",
+
             final["score"],
+
             "%"
+
         )
 
 
         print(
+
             "STATUS:",
-            final["confidence"]
+
+            final["quality"]
+
         )
 
 
         print(
+
             "REASONS:",
+
             final["reason"]
+
         )
+
+
 
 
 
@@ -335,37 +405,54 @@ def run():
         )
 
 
+
         if plan:
 
 
             print(
+
                 "ENTRY:",
+
                 plan["entry"]
+
             )
 
 
             print(
+
                 "SL:",
+
                 plan["stop_loss"]
+
             )
 
 
             print(
+
                 "TP1:",
+
                 plan["tp1"]
+
             )
 
 
             print(
+
                 "TP2:",
+
                 plan["tp2"]
+
             )
+
 
 
 
         print(
+
             "-" * 40
+
         )
+
 
 
 
