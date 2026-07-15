@@ -5,6 +5,7 @@
 
 import requests
 import pandas as pd
+import time
 
 from config import BINANCE_FUTURES_URL
 
@@ -34,104 +35,162 @@ def get_klines(
     }
 
 
-    try:
 
-        response = requests.get(
-            url,
-            params=params,
-            timeout=10
-        )
+    # Retry system
 
+    for attempt in range(3):
 
-        response.raise_for_status()
+        try:
 
 
-        data = response.json()
+            response = requests.get(
+
+                url,
+
+                params=params,
+
+                timeout=20
+
+            )
 
 
+            response.raise_for_status()
 
-        df = pd.DataFrame(
-            data,
-            columns=[
-                "open_time",
-                "open",
-                "high",
-                "low",
-                "close",
-                "volume",
-                "close_time",
-                "quote_volume",
-                "trades",
-                "taker_buy_base",
-                "taker_buy_quote",
-                "ignore"
-            ]
-        )
+
+            data = response.json()
 
 
 
-        # Convert numbers
+            if not isinstance(data, list):
 
-        numeric_columns = [
-
-            "open",
-            "high",
-            "low",
-            "close",
-            "volume"
-
-        ]
+                return None
 
 
-        for col in numeric_columns:
 
-            df[col] = pd.to_numeric(
-                df[col]
+            df = pd.DataFrame(
+
+                data,
+
+                columns=[
+
+                    "open_time",
+
+                    "open",
+
+                    "high",
+
+                    "low",
+
+                    "close",
+
+                    "volume",
+
+                    "close_time",
+
+                    "quote_volume",
+
+                    "trades",
+
+                    "taker_buy_base",
+
+                    "taker_buy_quote",
+
+                    "ignore"
+
+                ]
+
             )
 
 
 
-        return df
+            numeric_columns = [
+
+                "open",
+
+                "high",
+
+                "low",
+
+                "close",
+
+                "volume"
+
+            ]
 
 
 
-    except Exception as e:
+            for col in numeric_columns:
 
 
-        print(
-            "KLINE ERROR:",
-            symbol,
-            e
-        )
+                df[col] = pd.to_numeric(
+
+                    df[col],
+
+                    errors="coerce"
+
+                )
 
 
-        return None
+
+            return df
+
+
+
+        except Exception as e:
+
+
+            if attempt < 2:
+
+                time.sleep(2)
+
+                continue
+
+
+
+            print(
+
+                "KLINE ERROR:",
+
+                symbol,
+
+                e
+
+            )
+
+
+            return None
+
+
 
 
 
 # ------------------------------------------------------------
-# Simple Market Test
+# Market Test
 # ------------------------------------------------------------
 
 def test_market_data(symbol="BTCUSDT"):
 
 
-    df = get_klines(
-        symbol
-    )
+    df = get_klines(symbol)
+
 
 
     if df is not None:
 
 
         print(
+
             "✅ Market Data OK:",
+
             symbol
+
         )
 
 
         print(
+
             df.tail()
+
         )
 
 
@@ -141,14 +200,21 @@ def test_market_data(symbol="BTCUSDT"):
 
     else:
 
+
         print(
+
             "❌ Market Data Failed"
+
         )
+
 
         return False
 
 
 
+
+
 if __name__ == "__main__":
+
 
     test_market_data()
