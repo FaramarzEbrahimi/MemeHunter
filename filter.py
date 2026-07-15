@@ -1,12 +1,9 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# SIGNAL QUALITY FILTER
+# SIGNAL QUALITY FILTER V2
+# CALIBRATION MODE
 # ============================================================
 
-
-# ------------------------------------------------------------
-# Signal Quality
-# ------------------------------------------------------------
 
 def signal_quality(score):
 
@@ -26,16 +23,21 @@ def signal_quality(score):
         return "WATCHLIST"
 
 
+    elif score >= 35:
+
+        return "EARLY SETUP"
+
+
     else:
 
-        return "IGNORE"
+        return "LOW"
 
 
 
 
 
 # ------------------------------------------------------------
-# Filter Final Signals
+# Filter Signals
 # ------------------------------------------------------------
 
 def filter_signals(results):
@@ -52,9 +54,9 @@ def filter_signals(results):
 
 
 
-        # حذف سیگنال های ضعیف
+        # Calibration mode
 
-        if score < 50:
+        if score < 35:
 
             continue
 
@@ -74,7 +76,6 @@ def filter_signals(results):
 
 
 
-    # قوی ترین ها اول
 
     filtered.sort(
 
