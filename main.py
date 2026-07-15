@@ -1,7 +1,6 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# MAIN ENGINE
-# Funding + Real OI Delta Engine
+# MAIN ENGINE + FINAL SIGNAL
 # ============================================================
 
 
@@ -32,23 +31,23 @@ from indicators import analyze_indicators
 from strategy import analyze_symbol
 
 
+from risk import (
+    final_signal,
+    create_trade_plan
+)
+
 
 
 
 # ------------------------------------------------------------
-# Analyze Single Coin
+# Analyze Coin
 # ------------------------------------------------------------
-
 
 def analyze_coin(symbol):
 
 
     try:
 
-
-        # -------------------------
-        # MARKET DATA
-        # -------------------------
 
         df = get_klines(
 
@@ -67,10 +66,6 @@ def analyze_coin(symbol):
 
 
 
-        # -------------------------
-        # INDICATORS
-        # -------------------------
-
         indicators = analyze_indicators(
 
             df
@@ -79,10 +74,6 @@ def analyze_coin(symbol):
 
 
 
-        # -------------------------
-        # FUNDING
-        # -------------------------
-
         funding = get_funding_rate(
 
             symbol
@@ -90,10 +81,6 @@ def analyze_coin(symbol):
         )
 
 
-
-        # -------------------------
-        # OPEN INTEREST
-        # -------------------------
 
         oi = get_open_interest(
 
@@ -125,10 +112,6 @@ def analyze_coin(symbol):
 
 
 
-        # -------------------------
-        # STRATEGY ENGINE
-        # -------------------------
-
         result = analyze_symbol(
 
             symbol,
@@ -149,13 +132,9 @@ def analyze_coin(symbol):
 
 
         print(
-
             "ERROR:",
-
             symbol,
-
             e
-
         )
 
 
@@ -167,9 +146,8 @@ def analyze_coin(symbol):
 
 
 # ------------------------------------------------------------
-# RUN SCANNER
+# Run
 # ------------------------------------------------------------
-
 
 def run():
 
@@ -187,7 +165,7 @@ def run():
 
 
 
-    coins = scan_market()
+    symbols_data = scan_market()
 
 
 
@@ -195,20 +173,16 @@ def run():
 
         x["symbol"]
 
-        for x in coins
+        for x in symbols_data
 
     ]
 
 
 
     print(
-
         "Analyzing:",
-
         len(symbols),
-
         "symbols"
-
     )
 
 
@@ -225,7 +199,7 @@ def run():
 
 
 
-        tasks = [
+        jobs = [
 
             executor.submit(
 
@@ -241,51 +215,58 @@ def run():
 
 
 
-        for task in as_completed(tasks):
+        for job in as_completed(jobs):
 
 
-            result = task.result()
+            data = job.result()
 
 
-            if result:
+            if data:
 
-                results.append(result)
-
-
+                results.append(data)
 
 
 
-    # -------------------------
-    # LONG SORT
-    # -------------------------
 
 
-    long_signals = sorted(
+    final_results = []
 
-        results,
+
+
+    for item in results:
+
+
+        signal = final_signal(
+
+            item
+
+        )
+
+
+        if signal["signal"] != "NO TRADE":
+
+
+            item["final"] = signal
+
+
+            final_results.append(
+
+                item
+
+            )
+
+
+
+
+
+    # مرتب سازی بر اساس قدرت سیگنال
+
+
+    final_results.sort(
 
         key=lambda x:
 
-        x["long_probability"],
-
-        reverse=True
-
-    )
-
-
-
-    # -------------------------
-    # SHORT SORT
-    # -------------------------
-
-
-    short_signals = sorted(
-
-        results,
-
-        key=lambda x:
-
-        x["short_probability"],
+        x["final"]["score"],
 
         reverse=True
 
@@ -298,65 +279,93 @@ def run():
     print()
 
     print(
-        "🟢 TOP LONG SIGNALS"
+        "🔥 MEMEHUNTER FINAL SIGNALS"
     )
 
     print(
-        "-" * 50
+        "=" * 60
     )
 
 
 
-    for item in long_signals[:5]:
+    for item in final_results[:10]:
+
+
+        final = item["final"]
+
+
+
+        print()
+
+        print(
+            item["symbol"]
+        )
 
 
         print(
+            "SIDE:",
+            final["signal"]
+        )
 
-            item["symbol"],
 
-            "LONG:",
+        print(
+            "PROBABILITY:",
+            final["score"],
+            "%"
+        )
 
-            item["long_probability"],
 
-            "%",
+        print(
+            "STATUS:",
+            final["confidence"]
+        )
 
-            item["long_reasons"]
 
+        print(
+            "REASONS:",
+            final["reason"]
         )
 
 
 
+        plan = create_trade_plan(
 
-
-    print()
-
-    print(
-        "🔴 TOP SHORT SIGNALS"
-    )
-
-    print(
-        "-" * 50
-    )
-
-
-
-    for item in short_signals[:5]:
-
-
-        print(
-
-            item["symbol"],
-
-            "SHORT:",
-
-            item["short_probability"],
-
-            "%",
-
-            item["short_reasons"]
+            final["signal"]
 
         )
 
+
+        if plan:
+
+
+            print(
+                "ENTRY:",
+                plan["entry"]
+            )
+
+
+            print(
+                "SL:",
+                plan["stop_loss"]
+            )
+
+
+            print(
+                "TP1:",
+                plan["tp1"]
+            )
+
+
+            print(
+                "TP2:",
+                plan["tp2"]
+            )
+
+
+
+        print(
+            "-" * 40
+        )
 
 
 
@@ -364,6 +373,5 @@ def run():
 
 
 if __name__ == "__main__":
-
 
     run()
