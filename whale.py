@@ -1,8 +1,8 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# WHALE PRESSURE ENGINE
-# CVD APPROXIMATION
+# WHALE PRESSURE ENGINE V2
 # ============================================================
+
 
 
 def analyze_whale_pressure(df):
@@ -10,9 +10,12 @@ def analyze_whale_pressure(df):
 
     result = {
 
-        "score": 0,
 
         "side": None,
+
+
+        "score": 0,
+
 
         "reasons": []
 
@@ -27,80 +30,60 @@ def analyze_whale_pressure(df):
 
 
 
-
-    # آخرین کندل
-
-    last = df.iloc[-1]
+    current = df.iloc[-1]
 
 
-
-    close_now = last["close"]
-
-
-    close_prev = df["close"].iloc[-10]
+    average_volume = df["volume"].mean()
 
 
 
-    price_change = (
+    volume_ratio = (
 
-        (close_now - close_prev)
+        current["volume"]
 
         /
 
-        close_prev
+        average_volume
 
-    ) * 100
-
-
+    )
 
 
 
-    # حجم خرید تقریبی
+    candle_change = (
 
-    buy_volume = df["taker_buy_base"].iloc[-1]
+        current["close"]
 
+        -
 
-    total_volume = df["volume"].iloc[-1]
+        current["open"]
 
-
-
-    if total_volume == 0:
-
-        return result
-
-
-
-    buy_ratio = (
-
-        buy_volume / total_volume
-
-    ) * 100
+    ) / current["open"] * 100
 
 
 
 
 
 
-    # ----------------------------
+    # ========================================================
     # Whale Buying
-    # ----------------------------
+    # ========================================================
 
 
     if (
 
-        buy_ratio > 60
+        volume_ratio > 2
 
         and
 
-        price_change < 0
+        candle_change > 1
 
     ):
 
 
-        result["score"] += 20
+        result["side"] = "BUY"
 
 
-        result["side"] = "LONG"
+        result["score"] = 15
 
 
         result["reasons"].append(
@@ -110,30 +93,33 @@ def analyze_whale_pressure(df):
         )
 
 
+        return result
 
 
 
 
-    # ----------------------------
+
+
+    # ========================================================
     # Whale Selling
-    # ----------------------------
+    # ========================================================
 
 
-    elif (
+    if (
 
-        buy_ratio < 40
+        volume_ratio > 2
 
         and
 
-        price_change > 0
+        candle_change < -1
 
     ):
 
 
-        result["score"] += 20
+        result["side"] = "SELL"
 
 
-        result["side"] = "SHORT"
+        result["score"] = 15
 
 
         result["reasons"].append(
@@ -143,79 +129,8 @@ def analyze_whale_pressure(df):
         )
 
 
+        return result
 
-
-
-
-
-    # ----------------------------
-    # CVD Approximation
-    # ----------------------------
-
-
-    recent_buy = (
-
-        df["taker_buy_base"]
-
-        .iloc[-10:]
-
-        .sum()
-
-    )
-
-
-    recent_volume = (
-
-        df["volume"]
-
-        .iloc[-10:]
-
-        .sum()
-
-    )
-
-
-
-    if recent_volume > 0:
-
-
-
-        cvd_ratio = (
-
-            recent_buy /
-
-            recent_volume
-
-        ) * 100
-
-
-
-
-        if cvd_ratio > 65:
-
-
-            result["score"] += 10
-
-
-            result["reasons"].append(
-
-                "Positive CVD"
-
-            )
-
-
-
-        elif cvd_ratio < 35:
-
-
-            result["score"] += 10
-
-
-            result["reasons"].append(
-
-                "Negative CVD"
-
-            )
 
 
 
