@@ -1,7 +1,9 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# STRATEGY ENGINE
+# STRATEGY ENGINE V8
+# WITH MARKET CONTEXT
 # ============================================================
+
 
 from probability import (
     calculate_probability,
@@ -9,22 +11,69 @@ from probability import (
 )
 
 
+from context import (
+    analyze_market_context
+)
 
-# ------------------------------------------------------------
+
+
+# ============================================================
 # Analyze Symbol
-# ------------------------------------------------------------
+# ============================================================
+
 
 def analyze_symbol(
     symbol,
     indicators,
-    market_data=None
+    market_data=None,
+    df=None
 ):
 
 
+    # --------------------------------------------------------
+    # Market Context Analysis
+    # --------------------------------------------------------
+
+    if df is not None:
+
+
+        context = analyze_market_context(
+            df
+        )
+
+
+        indicators["pump_score"] = context.get(
+            "pump_score",
+            0
+        )
+
+
+        indicators["dump_score"] = context.get(
+            "dump_score",
+            0
+        )
+
+
+        indicators["context_reasons"] = context.get(
+            "reasons",
+            []
+        )
+
+
+
+    # --------------------------------------------------------
+    # Probability Calculation
+    # --------------------------------------------------------
+
+
     probability = calculate_probability(
+
         indicators,
+
         market_data
+
     )
+
 
 
     signal = get_signal(
@@ -50,28 +99,36 @@ def analyze_symbol(
             probability["short_probability"],
 
 
+
         "long_reasons":
             probability["long_reasons"],
 
 
+
         "short_reasons":
-            probability["short_reasons"]
+            probability["short_reasons"],
+
 
     }
+
 
 
     return result
 
 
 
-# ------------------------------------------------------------
-# Build Trade Plan
-# ------------------------------------------------------------
+
+
+# ============================================================
+# Trade Plan
+# ============================================================
+
 
 def create_trade_plan(signal_data):
 
 
     signal = signal_data["signal"]
+
 
 
     if signal == "LONG":
@@ -94,7 +151,9 @@ def create_trade_plan(signal_data):
 
             "take_profit_2": "+5%"
 
+
         }
+
 
 
 
@@ -118,6 +177,7 @@ def create_trade_plan(signal_data):
 
             "take_profit_2": "-5%"
 
+
         }
 
 
@@ -126,9 +186,12 @@ def create_trade_plan(signal_data):
 
 
 
-# ------------------------------------------------------------
+
+
+# ============================================================
 # Display Signal
-# ------------------------------------------------------------
+# ============================================================
+
 
 def print_signal(signal_data):
 
@@ -136,6 +199,7 @@ def print_signal(signal_data):
     print("\n🔥 MEMEHUNTER SIGNAL")
 
     print("-" * 50)
+
 
 
     print(
@@ -150,11 +214,13 @@ def print_signal(signal_data):
     )
 
 
+
     print(
         "LONG:",
         signal_data["long_probability"],
         "%"
     )
+
 
 
     print(
