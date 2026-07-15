@@ -11,32 +11,23 @@ from config import MIN_SIGNAL_SCORE
 
 def calculate_probability(indicators, market_data=None):
 
-
     long_score = 0
     short_score = 0
-
 
     long_reasons = []
     short_reasons = []
 
 
-
     # ========================================================
-    # RSI ANALYSIS
+    # RSI
     # ========================================================
 
-
-    rsi = indicators.get(
-        "rsi",
-        50
-    )
+    rsi = indicators.get("rsi", 50)
 
 
     if rsi < 30:
 
-
         long_score += 20
-
 
         long_reasons.append(
             "RSI Oversold"
@@ -45,9 +36,7 @@ def calculate_probability(indicators, market_data=None):
 
     elif rsi > 70:
 
-
         short_score += 20
-
 
         short_reasons.append(
             "RSI Overbought"
@@ -59,7 +48,6 @@ def calculate_probability(indicators, market_data=None):
     # EMA TREND
     # ========================================================
 
-
     trend = indicators.get(
         "ema_trend"
     )
@@ -67,21 +55,16 @@ def calculate_probability(indicators, market_data=None):
 
     if trend == "BULLISH":
 
-
         long_score += 15
-
 
         long_reasons.append(
             "Bullish EMA"
         )
 
 
-
     elif trend == "BEARISH":
 
-
         short_score += 15
-
 
         short_reasons.append(
             "Bearish EMA"
@@ -93,23 +76,18 @@ def calculate_probability(indicators, market_data=None):
     # VOLUME SPIKE
     # ========================================================
 
-
     if indicators.get(
         "volume_spike",
         False
     ):
 
-
         long_score += 15
-
         short_score += 15
-
 
 
         long_reasons.append(
             "Volume Spike"
         )
-
 
         short_reasons.append(
             "Volume Spike"
@@ -120,7 +98,6 @@ def calculate_probability(indicators, market_data=None):
     # ========================================================
     # FUNDING RATE
     # ========================================================
-
 
     if market_data:
 
@@ -133,24 +110,18 @@ def calculate_probability(indicators, market_data=None):
         if funding is not None:
 
 
-
             if funding < 0:
 
-
                 long_score += 20
-
 
                 long_reasons.append(
                     "Negative Funding Crowd"
                 )
 
 
-
             elif funding > 0:
 
-
                 short_score += 20
-
 
                 short_reasons.append(
                     "Positive Funding Crowd"
@@ -161,7 +132,6 @@ def calculate_probability(indicators, market_data=None):
     # ========================================================
     # OPEN INTEREST
     # ========================================================
-
 
     if market_data:
 
@@ -179,7 +149,6 @@ def calculate_probability(indicators, market_data=None):
             short_score += 15
 
 
-
             long_reasons.append(
                 "OI Increasing"
             )
@@ -194,7 +163,6 @@ def calculate_probability(indicators, market_data=None):
     # ========================================================
     # PUMP EXHAUSTION
     # ========================================================
-
 
     if indicators.get(
         "pump_exhaustion",
@@ -212,9 +180,8 @@ def calculate_probability(indicators, market_data=None):
 
 
     # ========================================================
-    # WHALE PRESSURE
+    # WHALE DATA
     # ========================================================
-
 
     if market_data:
 
@@ -227,51 +194,47 @@ def calculate_probability(indicators, market_data=None):
         if whale:
 
 
-            whale_side = whale.get(
+            side = whale.get(
                 "side"
             )
 
 
-            whale_score = whale.get(
+            score = whale.get(
                 "score",
                 0
             )
 
 
-            if whale_side == "BUY":
+            reasons = whale.get(
+                "reasons",
+                []
+            )
 
 
-                long_score += whale_score
+            if side == "BUY":
 
+
+                long_score += score
 
                 long_reasons.extend(
-                    whale.get(
-                        "reasons",
-                        []
-                    )
+                    reasons
                 )
 
 
+            elif side == "SELL":
 
-            elif whale_side == "SELL":
 
-
-                short_score += whale_score
-
+                short_score += score
 
                 short_reasons.extend(
-                    whale.get(
-                        "reasons",
-                        []
-                    )
+                    reasons
                 )
 
 
 
     # ========================================================
-    # LIQUIDATION PRESSURE
+    # LIQUIDATION DATA
     # ========================================================
-
 
     if market_data:
 
@@ -284,13 +247,13 @@ def calculate_probability(indicators, market_data=None):
         if liquidation:
 
 
-            liq_score = liquidation.get(
+            score = liquidation.get(
                 "score",
                 0
             )
 
 
-            liq_side = liquidation.get(
+            side = liquidation.get(
                 "side"
             )
 
@@ -301,24 +264,18 @@ def calculate_probability(indicators, market_data=None):
             )
 
 
+            if side == "LONG":
 
-            if liq_side == "LONG":
-
-
-                long_score += liq_score
-
+                long_score += score
 
                 long_reasons.extend(
                     reasons
                 )
 
 
+            elif side == "SHORT":
 
-            elif liq_side == "SHORT":
-
-
-                short_score += liq_score
-
+                short_score += score
 
                 short_reasons.extend(
                     reasons
@@ -334,24 +291,21 @@ def calculate_probability(indicators, market_data=None):
     short_conditions = 0
 
 
-    if "RSI Overbought" in short_reasons:
+    for item in [
 
-        short_conditions += 1
+        "RSI Overbought",
 
+        "Positive Funding Crowd",
 
-    if "Positive Funding Crowd" in short_reasons:
+        "OI Increasing",
 
-        short_conditions += 1
+        "Strong Pump Exhaustion"
 
+    ]:
 
-    if "OI Increasing" in short_reasons:
+        if item in short_reasons:
 
-        short_conditions += 1
-
-
-    if "Strong Pump Exhaustion" in short_reasons:
-
-        short_conditions += 1
+            short_conditions += 1
 
 
 
@@ -367,30 +321,24 @@ def calculate_probability(indicators, market_data=None):
 
 
 
-
     long_conditions = 0
 
 
+    for item in [
 
-    if "RSI Oversold" in long_reasons:
+        "RSI Oversold",
 
-        long_conditions += 1
+        "Negative Funding Crowd",
 
+        "OI Increasing",
 
-    if "Negative Funding Crowd" in long_reasons:
+        "Volume Spike"
 
-        long_conditions += 1
+    ]:
 
+        if item in long_reasons:
 
-    if "OI Increasing" in long_reasons:
-
-        long_conditions += 1
-
-
-    if "Volume Spike" in long_reasons:
-
-        long_conditions += 1
-
+            long_conditions += 1
 
 
 
@@ -436,10 +384,6 @@ def calculate_probability(indicators, market_data=None):
 
 
 
-# ============================================================
-# SIGNAL DECISION
-# ============================================================
-
 
 def get_signal(probability):
 
@@ -467,9 +411,7 @@ def get_signal(probability):
 
     ):
 
-
         return "LONG"
-
 
 
 
@@ -483,9 +425,7 @@ def get_signal(probability):
 
     ):
 
-
         return "SHORT"
-
 
 
 

@@ -1,7 +1,6 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# LIQUIDATION PRESSURE ENGINE
-# Binance Futures Approximation
+# LIQUIDATION ENGINE V2
 # ============================================================
 
 
@@ -12,10 +11,10 @@ def detect_liquidation_pressure(df):
     result = {
 
 
-        "score": 0,
-
-
         "side": None,
+
+
+        "score": 0,
 
 
         "reasons": []
@@ -26,105 +25,66 @@ def detect_liquidation_pressure(df):
 
     if df is None or len(df) < 20:
 
-
         return result
 
 
 
 
 
-
-    # ----------------------------
-    # Price Movement
-    # ----------------------------
+    current = df.iloc[-1]
 
 
-    current_price = df["close"].iloc[-1]
-
-
-    old_price = df["close"].iloc[-20]
+    previous = df.iloc[-5]
 
 
 
     price_change = (
 
-        (current_price - old_price)
+        current["close"]
+
+        -
+
+        previous["close"]
+
+    ) / previous["close"] * 100
+
+
+
+    volume_change = (
+
+        current["volume"]
 
         /
 
-        old_price
-
-    ) * 100
-
-
-
-
-
-
-    # ----------------------------
-    # Volume Expansion
-    # ----------------------------
-
-
-    avg_volume = (
-
-        df["volume"]
-
-        .iloc[-20:]
-
-        .mean()
+        previous["volume"]
 
     )
 
 
-    current_volume = df["volume"].iloc[-1]
 
 
 
-
-
-
-    volume_ratio = 0
-
-
-
-    if avg_volume > 0:
-
-
-        volume_ratio = (
-
-            current_volume /
-
-            avg_volume
-
-        )
-
-
-
-
-
-
-    # ----------------------------
-    # Long Liquidation Pressure
-    # ----------------------------
+    # --------------------------------------------------------
+    # LONG LIQUIDATION
+    # Price falling + high volume
+    # --------------------------------------------------------
 
 
     if (
 
-        price_change < -5
+        price_change < -1
 
         and
 
-        volume_ratio > 2
+        volume_change > 1.5
 
     ):
 
 
-
-        result["score"] += 15
-
-
         result["side"] = "LONG"
+
+
+        result["score"] = 15
 
 
         result["reasons"].append(
@@ -135,31 +95,33 @@ def detect_liquidation_pressure(df):
 
 
 
+        return result
 
 
 
 
-    # ----------------------------
-    # Short Liquidation Pressure
-    # ----------------------------
+
+    # --------------------------------------------------------
+    # SHORT LIQUIDATION
+    # Price rising + high volume
+    # --------------------------------------------------------
 
 
-    elif (
+    if (
 
-        price_change > 5
+        price_change > 1
 
         and
 
-        volume_ratio > 2
+        volume_change > 1.5
 
     ):
 
 
-
-        result["score"] += 15
-
-
         result["side"] = "SHORT"
+
+
+        result["score"] = 15
 
 
         result["reasons"].append(
@@ -168,6 +130,9 @@ def detect_liquidation_pressure(df):
 
         )
 
+
+
+        return result
 
 
 
