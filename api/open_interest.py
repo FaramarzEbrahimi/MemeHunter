@@ -1,11 +1,61 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# OPEN INTEREST API
+# REAL OPEN INTEREST ENGINE
 # ============================================================
 
 import requests
+import json
+import os
+import time
 
 from config import BINANCE_FUTURES_URL
+
+
+HISTORY_FILE = "data/oi_history.json"
+
+
+
+def load_history():
+
+    if not os.path.exists(HISTORY_FILE):
+
+        return {}
+
+
+    try:
+
+        with open(
+            HISTORY_FILE,
+            "r"
+        ) as f:
+
+            return json.load(f)
+
+
+    except:
+
+        return {}
+
+
+
+
+
+def save_history(data):
+
+
+    with open(
+        HISTORY_FILE,
+        "w"
+    ) as f:
+
+
+        json.dump(
+            data,
+            f,
+            indent=4
+        )
+
+
 
 
 
@@ -23,83 +73,94 @@ def get_open_interest(symbol):
 
 
 
-    try:
+    for attempt in range(3):
 
 
-        response = requests.get(
-
-            url,
-
-            params=params,
-
-            timeout=10
-
-        )
+        try:
 
 
-        data = response.json()
+            response = requests.get(
+
+                url,
+
+                params=params,
+
+                timeout=20
+
+            )
+
+
+            data = response.json()
+
+
+            return float(
+                data["openInterest"]
+            )
+
+
+        except:
+
+
+            if attempt < 2:
+
+                time.sleep(2)
+
+
+            else:
+
+                return 0
 
 
 
-        oi = float(
-
-            data["openInterest"]
-
-        )
 
 
+def get_oi_change(symbol):
 
-        return oi
+
+    current_oi = get_open_interest(symbol)
 
 
 
-    except Exception as e:
-
-
-        print(
-
-            "OI ERROR:",
-
-            symbol,
-
-            e
-
-        )
-
+    if current_oi == 0:
 
         return 0
 
 
 
-
-
-def oi_signal(symbol):
-
-
-    oi = get_open_interest(symbol)
+    history = load_history()
 
 
 
-    result = {
-
-
-        "open_interest": oi,
-
-
-        "valid": False
-
-    }
+    previous_oi = history.get(
+        symbol,
+        current_oi
+    )
 
 
 
-    if oi > 0:
+    change = (
+
+        (current_oi - previous_oi)
+
+        /
+
+        previous_oi
+
+    ) * 100
 
 
-        result["valid"] = True
+
+    history[symbol] = current_oi
+
+
+    save_history(history)
 
 
 
-    return result
+    return round(
+        change,
+        2
+    )
 
 
 
@@ -108,12 +169,17 @@ def oi_signal(symbol):
 if __name__ == "__main__":
 
 
+    symbol = "BTCUSDT"
+
+
     print(
+        "OI:",
+        get_open_interest(symbol)
+    )
 
-        get_open_interest(
 
-            "BTCUSDT"
-
-        )
-
+    print(
+        "OI CHANGE:",
+        get_oi_change(symbol),
+        "%"
     )

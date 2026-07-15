@@ -1,192 +1,176 @@
 # ============================================================
 # MEMEHUNTER AI V2
 # MARKET SCANNER
+# DEV MODE SUPPORT
 # ============================================================
 
+
 import requests
-from concurrent.futures import ThreadPoolExecutor, as_completed
+
 
 from config import (
     BINANCE_FUTURES_URL,
-    MAX_SYMBOLS,
-    MAX_WORKERS,
+    DEV_MODE,
+    TEST_SYMBOLS
 )
 
-from api.binance import get_usdt_symbols
 
 
 
-# ------------------------------------------------------------
-# Get 24h Ticker Data
-# ------------------------------------------------------------
 
-def get_ticker_data():
+def get_all_symbols():
 
-    url = f"{BINANCE_FUTURES_URL}/fapi/v1/ticker/24hr"
+
+    url = (
+
+        BINANCE_FUTURES_URL
+
+        +
+
+        "/fapi/v1/ticker/24hr"
+
+    )
 
 
     try:
 
-        response = requests.get(
+
+        data = requests.get(
+
             url,
-            timeout=10
-        )
 
-        response.raise_for_status()
+            timeout=20
 
-        return response.json()
+        ).json()
+
+
+
+        symbols = []
+
+
+
+        for item in data:
+
+
+            symbol = item["symbol"]
+
+
+
+            if symbol.endswith("USDT"):
+
+
+                symbols.append(
+
+                    {
+
+                    "symbol": symbol,
+
+
+                    "change": float(
+
+                        item["priceChangePercent"]
+
+                    ),
+
+
+                    "volume": float(
+
+                        item["quoteVolume"]
+
+                    )
+
+                    }
+
+                )
+
+
+
+        return symbols
+
 
 
     except Exception as e:
 
-        print("Ticker Error:", e)
+
+        print(
+
+            "SYMBOL ERROR:",
+
+            e
+
+        )
+
 
         return []
 
 
 
-# ------------------------------------------------------------
-# Analyze Single Symbol
-# ------------------------------------------------------------
-
-def analyze_symbol(item):
-
-    try:
-
-        symbol = item["symbol"]
-
-        change = float(
-            item["priceChangePercent"]
-        )
-
-        volume = float(
-            item["quoteVolume"]
-        )
-
-
-        return {
-
-            "symbol": symbol,
-
-            "change": change,
-
-            "volume": volume
-
-        }
-
-
-    except Exception:
-
-        return None
 
 
 
-# ------------------------------------------------------------
-# Build Market Candidates
-# ------------------------------------------------------------
+
 
 def scan_market():
 
 
+
+    print()
+
     print(
-        "\n🔥 MEMEHUNTER MARKET SCANNER"
+
+        "🔥 MEMEHUNTER MARKET SCANNER"
+
     )
 
     print(
+
         "=" * 55
+
     )
 
 
-    symbols = get_usdt_symbols()
 
 
-    tickers = get_ticker_data()
+    if DEV_MODE:
 
 
-    results = []
+        symbols = [
 
+            {
 
-    with ThreadPoolExecutor(
-        max_workers=MAX_WORKERS
-    ) as executor:
+            "symbol": s,
 
+            "change": 0,
 
-        tasks = []
+            "volume": 0
 
+            }
 
-        for item in tickers:
+            for s in TEST_SYMBOLS
 
-
-            if item["symbol"] in symbols:
-
-                tasks.append(
-                    executor.submit(
-                        analyze_symbol,
-                        item
-                    )
-                )
-
-
-        for future in as_completed(tasks):
-
-            result = future.result()
-
-
-            if result:
-
-                results.append(result)
+        ]
 
 
 
-    # Sort by absolute movement
-
-    results.sort(
-        key=lambda x: abs(x["change"]),
-        reverse=True
-    )
+    else:
 
 
-    return results[:MAX_SYMBOLS]
+        symbols = get_all_symbols()
 
 
 
-# ------------------------------------------------------------
-# Display Scanner Result
-# ------------------------------------------------------------
-
-def show_candidates():
-
-
-    coins = scan_market()
 
 
     print(
-        "\nTOP MARKET MOVERS"
+
+        "Analyzing:",
+
+        len(symbols),
+
+        "symbols"
+
     )
 
-    print(
-        "-" * 55
-    )
 
 
-    for coin in coins[:20]:
-
-
-        print(
-            coin["symbol"],
-            "|",
-            round(coin["change"],2),
-            "%",
-            "| Volume:",
-            round(
-                coin["volume"]/1000000,
-                2
-            ),
-            "M"
-        )
-
-
-
-if __name__ == "__main__":
-
-    show_candidates()
+    return symbols

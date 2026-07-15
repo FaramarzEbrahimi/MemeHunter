@@ -1,33 +1,53 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# MAIN ENGINE WITH FUNDING + OI
+# MAIN ENGINE
+# Funding + Real OI Delta Engine
 # ============================================================
+
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+
 from config import MAX_WORKERS, TIMEFRAMES
+
 
 from scanner import scan_market
 
+
 from api.market import get_klines
+
 
 from api.funding import get_funding_rate
 
-from api.open_interest import get_open_interest
+
+from api.open_interest import (
+    get_open_interest,
+    get_oi_change
+)
+
 
 from indicators import analyze_indicators
+
 
 from strategy import analyze_symbol
 
 
 
+
+
+# ------------------------------------------------------------
+# Analyze Single Coin
+# ------------------------------------------------------------
+
+
 def analyze_coin(symbol):
+
 
     try:
 
 
         # -------------------------
-        # KLINE DATA
+        # MARKET DATA
         # -------------------------
 
         df = get_klines(
@@ -60,7 +80,7 @@ def analyze_coin(symbol):
 
 
         # -------------------------
-        # FUNDING + OI
+        # FUNDING
         # -------------------------
 
         funding = get_funding_rate(
@@ -70,7 +90,19 @@ def analyze_coin(symbol):
         )
 
 
+
+        # -------------------------
+        # OPEN INTEREST
+        # -------------------------
+
         oi = get_open_interest(
+
+            symbol
+
+        )
+
+
+        oi_change = get_oi_change(
 
             symbol
 
@@ -87,14 +119,14 @@ def analyze_coin(symbol):
             "open_interest": oi,
 
 
-            "oi_change": 1
+            "oi_change": oi_change
 
         }
 
 
 
         # -------------------------
-        # STRATEGY
+        # STRATEGY ENGINE
         # -------------------------
 
         result = analyze_symbol(
@@ -133,12 +165,25 @@ def analyze_coin(symbol):
 
 
 
+
+# ------------------------------------------------------------
+# RUN SCANNER
+# ------------------------------------------------------------
+
+
 def run():
 
 
-    print("\n🔥 MEMEHUNTER AI V2")
 
-    print("=" * 60)
+    print()
+
+    print(
+        "🔥 MEMEHUNTER AI V2"
+    )
+
+    print(
+        "=" * 60
+    )
 
 
 
@@ -180,7 +225,7 @@ def run():
 
 
 
-        jobs = [
+        tasks = [
 
             executor.submit(
 
@@ -196,18 +241,23 @@ def run():
 
 
 
-        for job in as_completed(jobs):
+        for task in as_completed(tasks):
 
 
-            data = job.result()
+            result = task.result()
 
 
-            if data:
+            if result:
 
-                results.append(data)
+                results.append(result)
 
 
 
+
+
+    # -------------------------
+    # LONG SORT
+    # -------------------------
 
 
     long_signals = sorted(
@@ -222,6 +272,11 @@ def run():
 
     )
 
+
+
+    # -------------------------
+    # SHORT SORT
+    # -------------------------
 
 
     short_signals = sorted(
@@ -240,26 +295,32 @@ def run():
 
 
 
-    print("\n🟢 TOP LONG SIGNALS")
+    print()
 
-    print("-" * 50)
+    print(
+        "🟢 TOP LONG SIGNALS"
+    )
+
+    print(
+        "-" * 50
+    )
 
 
 
-    for x in long_signals[:5]:
+    for item in long_signals[:5]:
 
 
         print(
 
-            x["symbol"],
+            item["symbol"],
 
             "LONG:",
 
-            x["long_probability"],
+            item["long_probability"],
 
             "%",
 
-            x["long_reasons"]
+            item["long_reasons"]
 
         )
 
@@ -267,33 +328,42 @@ def run():
 
 
 
-    print("\n🔴 TOP SHORT SIGNALS")
+    print()
 
-    print("-" * 50)
+    print(
+        "🔴 TOP SHORT SIGNALS"
+    )
+
+    print(
+        "-" * 50
+    )
 
 
 
-    for x in short_signals[:5]:
+    for item in short_signals[:5]:
 
 
         print(
 
-            x["symbol"],
+            item["symbol"],
 
             "SHORT:",
 
-            x["short_probability"],
+            item["short_probability"],
 
             "%",
 
-            x["short_reasons"]
+            item["short_reasons"]
 
         )
+
+
 
 
 
 
 
 if __name__ == "__main__":
+
 
     run()
