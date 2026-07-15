@@ -1,7 +1,7 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# MAIN ENGINE V4
-# FINAL SIGNAL + QUALITY FILTER
+# MAIN ENGINE V5
+# + LIQUIDATION ENGINE
 # ============================================================
 
 
@@ -41,11 +41,20 @@ from risk import (
 from filter import filter_signals
 
 
+from whale import analyze_whale_pressure
+
+
+from exhaustion import detect_pump_exhaustion
+
+
+from liquidation import detect_liquidation_pressure
+
+
 
 
 
 # ------------------------------------------------------------
-# Analyze Single Symbol
+# Analyze Coin
 # ------------------------------------------------------------
 
 def analyze_coin(symbol):
@@ -65,6 +74,7 @@ def analyze_coin(symbol):
         )
 
 
+
         if df is None:
 
             return None
@@ -81,11 +91,14 @@ def analyze_coin(symbol):
 
 
 
+
+
         funding = get_funding_rate(
 
             symbol
 
         )
+
 
 
         oi = get_open_interest(
@@ -95,11 +108,42 @@ def analyze_coin(symbol):
         )
 
 
+
         oi_change = get_oi_change(
 
             symbol
 
         )
+
+
+
+
+
+        # Engines
+
+        whale = analyze_whale_pressure(
+
+            df
+
+        )
+
+
+        exhaustion = detect_pump_exhaustion(
+
+            df
+
+        )
+
+
+        liquidation = detect_liquidation_pressure(
+
+            df
+
+        )
+
+
+
+
 
 
 
@@ -115,7 +159,16 @@ def analyze_coin(symbol):
             "oi_change": oi_change,
 
 
-            "df": df
+            "df": df,
+
+
+            "whale": whale,
+
+
+            "exhaustion": exhaustion,
+
+
+            "liquidation": liquidation
 
         }
 
@@ -165,7 +218,7 @@ def analyze_coin(symbol):
 
 
 # ------------------------------------------------------------
-# RUN ENGINE
+# RUN
 # ------------------------------------------------------------
 
 def run():
@@ -190,12 +243,9 @@ def run():
 
     symbols = [
 
-
         x["symbol"]
 
-
         for x in symbols_data
-
 
     ]
 
@@ -239,7 +289,6 @@ def run():
 
             )
 
-
             for symbol in symbols
 
         ]
@@ -253,10 +302,12 @@ def run():
             data = task.result()
 
 
+
             if data:
 
-
                 results.append(data)
+
+
 
 
 
@@ -291,8 +342,6 @@ def run():
 
 
 
-
-    # Quality Filter
 
     final_results = filter_signals(
 
@@ -349,7 +398,6 @@ def run():
 
         print()
 
-
         print(
 
             item["symbol"]
@@ -396,14 +444,11 @@ def run():
 
 
 
-
-
         plan = create_trade_plan(
 
             final["signal"]
 
         )
-
 
 
         if plan:
@@ -446,13 +491,11 @@ def run():
 
 
 
-
         print(
 
             "-" * 40
 
         )
-
 
 
 
