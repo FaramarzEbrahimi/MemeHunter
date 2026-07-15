@@ -1,15 +1,11 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# PROBABILITY ENGINE
+# ADVANCED PROBABILITY ENGINE
 # ============================================================
 
 from config import MIN_SIGNAL_SCORE
 
 
-
-# ------------------------------------------------------------
-# Calculate LONG / SHORT Probability
-# ------------------------------------------------------------
 
 def calculate_probability(indicators, market_data=None):
 
@@ -25,9 +21,9 @@ def calculate_probability(indicators, market_data=None):
 
 
 
-    # ----------------------------
-    # RSI ANALYSIS
-    # ----------------------------
+    # ============================
+    # RSI
+    # ============================
 
     rsi = indicators.get(
         "rsi",
@@ -54,9 +50,9 @@ def calculate_probability(indicators, market_data=None):
 
 
 
-    # ----------------------------
+    # ============================
     # EMA TREND
-    # ----------------------------
+    # ============================
 
     trend = indicators.get(
         "ema_trend"
@@ -82,9 +78,9 @@ def calculate_probability(indicators, market_data=None):
 
 
 
-    # ----------------------------
-    # VOLUME SPIKE
-    # ----------------------------
+    # ============================
+    # VOLUME
+    # ============================
 
     if indicators.get(
         "volume_spike",
@@ -101,69 +97,85 @@ def calculate_probability(indicators, market_data=None):
             "Volume Spike"
         )
 
+
         short_reasons.append(
             "Volume Spike"
         )
 
 
 
-    # ----------------------------
-    # FUTURE DATA
-    # Funding / OI / Liquidation
-    # ----------------------------
+    # ============================
+    # FUNDING RATE
+    # ============================
 
     if market_data:
 
 
         funding = market_data.get(
-            "funding"
+            "funding",
+            0
         )
+
+
+        if funding < -0.0005:
+
+
+            long_score += 20
+
+            long_reasons.append(
+                "Negative Funding Crowd"
+            )
+
+
+
+        elif funding > 0.0005:
+
+
+            short_score += 20
+
+            short_reasons.append(
+                "Positive Funding Crowd"
+            )
+
+
+
+    # ============================
+    # OPEN INTEREST
+    # ============================
 
 
         oi_change = market_data.get(
-            "oi_change"
+            "oi_change",
+            0
         )
 
 
-
-        if funding is not None:
-
-
-            if funding < 0:
-
-                long_score += 15
-
-                long_reasons.append(
-                    "Negative Funding"
-                )
+        if oi_change > 0:
 
 
-            elif funding > 0:
+            long_score += 10
 
-                short_score += 15
-
-                short_reasons.append(
-                    "Positive Funding"
-                )
+            short_score += 10
 
 
 
-        if oi_change:
+            long_reasons.append(
+                "OI Increasing"
+            )
 
 
-            if oi_change > 0:
-
-                long_score += 10
-
-                short_score += 10
+            short_reasons.append(
+                "OI Increasing"
+            )
 
 
 
-    # ----------------------------
-    # FINAL RESULT
-    # ----------------------------
+    # ============================
+    # FINAL
+    # ============================
 
-    result = {
+
+    return {
 
 
         "long_probability": min(
@@ -181,19 +193,12 @@ def calculate_probability(indicators, market_data=None):
         "long_reasons": long_reasons,
 
 
-        "short_reasons": short_reasons,
-
+        "short_reasons": short_reasons
 
     }
 
 
-    return result
 
-
-
-# ------------------------------------------------------------
-# Signal Filter
-# ------------------------------------------------------------
 
 def get_signal(probability):
 
@@ -210,20 +215,24 @@ def get_signal(probability):
 
 
     if (
-        long_score >= MIN_SIGNAL_SCORE
-        and long_score > short_score
-    ):
 
+        long_score >= MIN_SIGNAL_SCORE
+
+        and long_score > short_score
+
+    ):
 
         return "LONG"
 
 
 
-    elif (
-        short_score >= MIN_SIGNAL_SCORE
-        and short_score > long_score
-    ):
+    if (
 
+        short_score >= MIN_SIGNAL_SCORE
+
+        and short_score > long_score
+
+    ):
 
         return "SHORT"
 

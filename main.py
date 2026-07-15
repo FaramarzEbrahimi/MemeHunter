@@ -1,18 +1,19 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# MAIN ENGINE
+# MAIN ENGINE WITH FUNDING + OI
 # ============================================================
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from config import (
-    MAX_WORKERS,
-    TIMEFRAMES
-)
+from config import MAX_WORKERS, TIMEFRAMES
 
 from scanner import scan_market
 
 from api.market import get_klines
+
+from api.funding import get_funding_rate
+
+from api.open_interest import get_open_interest
 
 from indicators import analyze_indicators
 
@@ -20,18 +21,23 @@ from strategy import analyze_symbol
 
 
 
-# ------------------------------------------------------------
-# Analyze One Coin
-# ------------------------------------------------------------
-
 def analyze_coin(symbol):
 
     try:
 
+
+        # -------------------------
+        # KLINE DATA
+        # -------------------------
+
         df = get_klines(
+
             symbol,
+
             interval=TIMEFRAMES["fast"],
+
             limit=100
+
         )
 
 
@@ -41,15 +47,66 @@ def analyze_coin(symbol):
 
 
 
+        # -------------------------
+        # INDICATORS
+        # -------------------------
+
         indicators = analyze_indicators(
+
             df
+
         )
 
+
+
+        # -------------------------
+        # FUNDING + OI
+        # -------------------------
+
+        funding = get_funding_rate(
+
+            symbol
+
+        )
+
+
+        oi = get_open_interest(
+
+            symbol
+
+        )
+
+
+
+        market_data = {
+
+
+            "funding": funding,
+
+
+            "open_interest": oi,
+
+
+            "oi_change": 1
+
+        }
+
+
+
+        # -------------------------
+        # STRATEGY
+        # -------------------------
 
         result = analyze_symbol(
+
             symbol,
-            indicators
+
+            indicators,
+
+            market_data
+
         )
+
 
 
         return result
@@ -60,9 +117,13 @@ def analyze_coin(symbol):
 
 
         print(
+
             "ERROR:",
+
             symbol,
+
             e
+
         )
 
 
@@ -70,9 +131,7 @@ def analyze_coin(symbol):
 
 
 
-# ------------------------------------------------------------
-# Main Scanner
-# ------------------------------------------------------------
+
 
 def run():
 
@@ -82,19 +141,29 @@ def run():
     print("=" * 60)
 
 
+
     coins = scan_market()
 
 
+
     symbols = [
-        coin["symbol"]
-        for coin in coins
+
+        x["symbol"]
+
+        for x in coins
+
     ]
 
 
+
     print(
+
         "Analyzing:",
+
         len(symbols),
+
         "symbols"
+
     )
 
 
@@ -104,15 +173,21 @@ def run():
 
 
     with ThreadPoolExecutor(
+
         max_workers=MAX_WORKERS
+
     ) as executor:
 
 
-        tasks = [
+
+        jobs = [
 
             executor.submit(
+
                 analyze_coin,
+
                 symbol
+
             )
 
             for symbol in symbols
@@ -121,29 +196,26 @@ def run():
 
 
 
-        for future in as_completed(tasks):
+        for job in as_completed(jobs):
 
 
-            result = future.result()
+            data = job.result()
 
 
-            if result:
+            if data:
 
-                results.append(
-                    result
-                )
+                results.append(data)
 
 
 
-    # --------------------------------------------------------
-    # LONG SIGNALS
-    # --------------------------------------------------------
+
 
     long_signals = sorted(
 
         results,
 
         key=lambda x:
+
         x["long_probability"],
 
         reverse=True
@@ -151,20 +223,20 @@ def run():
     )
 
 
-    # --------------------------------------------------------
-    # SHORT SIGNALS
-    # --------------------------------------------------------
 
     short_signals = sorted(
 
         results,
 
         key=lambda x:
+
         x["short_probability"],
 
         reverse=True
 
     )
+
+
 
 
 
@@ -174,25 +246,24 @@ def run():
 
 
 
-    for item in long_signals[:5]:
+    for x in long_signals[:5]:
 
 
-        if item["long_probability"] > 0:
+        print(
+
+            x["symbol"],
+
+            "LONG:",
+
+            x["long_probability"],
+
+            "%",
+
+            x["long_reasons"]
+
+        )
 
 
-            print(
-
-                item["symbol"],
-
-                "LONG:",
-
-                item["long_probability"],
-
-                "%",
-
-                item["long_reasons"]
-
-            )
 
 
 
@@ -202,25 +273,22 @@ def run():
 
 
 
-    for item in short_signals[:5]:
+    for x in short_signals[:5]:
 
 
-        if item["short_probability"] > 0:
+        print(
 
+            x["symbol"],
 
-            print(
+            "SHORT:",
 
-                item["symbol"],
+            x["short_probability"],
 
-                "SHORT:",
+            "%",
 
-                item["short_probability"],
+            x["short_reasons"]
 
-                "%",
-
-                item["short_reasons"]
-
-            )
+        )
 
 
 

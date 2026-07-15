@@ -4,6 +4,7 @@
 # ============================================================
 
 import requests
+import time
 
 from config import BINANCE_FUTURES_URL
 
@@ -15,106 +16,54 @@ def get_funding_rate(symbol):
 
 
     params = {
-
         "symbol": symbol
-
     }
 
 
-    try:
+    for attempt in range(3):
 
-        response = requests.get(
-
-            url,
-
-            params=params,
-
-            timeout=10
-
-        )
+        try:
 
 
-        data = response.json()
+            response = requests.get(
+
+                url,
+
+                params=params,
+
+                timeout=20
+
+            )
 
 
-        funding = float(
-
-            data["lastFundingRate"]
-
-        )
+            data = response.json()
 
 
-        return funding
+            return float(
+
+                data["lastFundingRate"]
+
+            )
 
 
-
-    except Exception as e:
-
-
-        print(
-
-            "FUNDING ERROR:",
-
-            symbol,
-
-            e
-
-        )
+        except Exception as e:
 
 
-        return 0
+            if attempt < 2:
+
+                time.sleep(2)
+
+                continue
 
 
 
-def funding_signal(symbol):
+            print(
+
+                "FUNDING ERROR:",
+
+                symbol
+
+            )
 
 
-    funding = get_funding_rate(symbol)
-
-
-
-    result = {
-
-
-        "funding": funding,
-
-
-        "positive": False,
-
-
-        "negative": False
-
-    }
-
-
-
-    if funding > 0.0005:
-
-
-        result["positive"] = True
-
-
-
-    elif funding < -0.0005:
-
-
-        result["negative"] = True
-
-
-
-    return result
-
-
-
-if __name__ == "__main__":
-
-
-    print(
-
-        get_funding_rate(
-
-            "BTCUSDT"
-
-        )
-
-    )
+            return 0
