@@ -1,8 +1,7 @@
 # ============================================================
 # MEMEHUNTER AI V2
 # MAIN ENGINE V6
-# + CONTEXT ENGINE
-# + LIQUIDATION ENGINE
+# + BTC MARKET FILTER
 # ============================================================
 
 
@@ -54,11 +53,14 @@ from exhaustion import detect_pump_exhaustion
 from liquidation import detect_liquidation_pressure
 
 
+from btc_filter import analyze_btc
+
+
 
 
 
 # ============================================================
-# ANALYZE COIN
+# Analyze Coin
 # ============================================================
 
 
@@ -82,8 +84,8 @@ def analyze_coin(symbol):
 
         if df is None:
 
-            return None
 
+            return None
 
 
 
@@ -92,7 +94,6 @@ def analyze_coin(symbol):
             df
 
         )
-
 
 
 
@@ -120,13 +121,6 @@ def analyze_coin(symbol):
 
 
 
-
-
-        # ====================================================
-        # EXTRA ENGINES
-        # ====================================================
-
-
         whale = analyze_whale_pressure(
 
             df
@@ -148,9 +142,6 @@ def analyze_coin(symbol):
             df
 
         )
-
-
-
 
 
 
@@ -181,32 +172,19 @@ def analyze_coin(symbol):
 
 
 
-
-
-
-        # ====================================================
-        # IMPORTANT:
-        # SEND DF TO CONTEXT ENGINE
-        # ====================================================
-
-
         result = analyze_symbol(
 
             symbol,
 
             indicators,
 
-            market_data,
-
-            df
+            market_data
 
         )
 
 
 
         return result
-
-
 
 
 
@@ -230,15 +208,12 @@ def analyze_coin(symbol):
 
 
 
-
-
 # ============================================================
-# RUN ENGINE
+# RUN
 # ============================================================
 
 
 def run():
-
 
 
     print()
@@ -253,9 +228,82 @@ def run():
 
 
 
+    # --------------------------------------------------------
+    # BTC FILTER
+    # --------------------------------------------------------
+
+
+    try:
+
+
+        btc_df = get_klines(
+
+            "BTCUSDT",
+
+            interval=TIMEFRAMES["fast"],
+
+            limit=100
+
+        )
+
+
+
+        btc_indicators = analyze_indicators(
+
+            btc_df
+
+        )
+
+
+
+        btc_status = analyze_btc(
+
+            btc_indicators
+
+        )
+
+
+
+        print()
+
+        print(
+            "BTC MARKET:",
+            btc_status["market"]
+        )
+
+
+        print(
+            "BTC REASONS:",
+            btc_status["reasons"]
+        )
+
+
+    except Exception as e:
+
+
+        print(
+            "BTC FILTER ERROR:",
+            e
+        )
+
+
+
+
+
+
+    print()
+
+    print(
+        "🔥 MEMEHUNTER MARKET SCANNER"
+    )
+
+    print(
+        "=" * 55
+    )
+
+
 
     symbols_data = scan_market()
-
 
 
 
@@ -266,7 +314,6 @@ def run():
         for x in symbols_data
 
     ]
-
 
 
 
@@ -288,8 +335,6 @@ def run():
 
 
 
-
-
     with ThreadPoolExecutor(
 
         max_workers=MAX_WORKERS
@@ -300,7 +345,6 @@ def run():
 
         tasks = [
 
-
             executor.submit(
 
                 analyze_coin,
@@ -309,12 +353,9 @@ def run():
 
             )
 
-
             for symbol in symbols
 
         ]
-
-
 
 
 
@@ -336,11 +377,7 @@ def run():
 
 
 
-
-
-
     final_results = []
-
 
 
 
@@ -369,7 +406,6 @@ def run():
 
 
 
-
     final_results = filter_signals(
 
         final_results
@@ -380,22 +416,15 @@ def run():
 
 
 
-
     print()
 
     print(
-
         "🔥 MEMEHUNTER TRADE RADAR"
-
     )
-
 
     print(
-
         "=" * 60
-
     )
-
 
 
 
@@ -405,13 +434,10 @@ def run():
 
 
         print(
-
             "NO HIGH QUALITY SIGNAL"
-
         )
 
         return
-
 
 
 
@@ -425,7 +451,6 @@ def run():
 
 
         print()
-
 
         print(
 
@@ -477,7 +502,6 @@ def run():
 
 
 
-
         plan = create_trade_plan(
 
             final["signal"]
@@ -487,6 +511,7 @@ def run():
 
 
         if plan:
+
 
 
             print(
@@ -538,5 +563,6 @@ def run():
 
 
 if __name__ == "__main__":
+
 
     run()
