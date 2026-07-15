@@ -1,7 +1,7 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# MAIN ENGINE V6
-# + BTC MARKET FILTER
+# MAIN ENGINE V7
+# BTC FILTER CONNECTED
 # ============================================================
 
 
@@ -63,8 +63,7 @@ from btc_filter import analyze_btc
 # Analyze Coin
 # ============================================================
 
-
-def analyze_coin(symbol):
+def analyze_coin(symbol, btc_status):
 
 
     try:
@@ -81,9 +80,7 @@ def analyze_coin(symbol):
         )
 
 
-
         if df is None:
-
 
             return None
 
@@ -128,13 +125,11 @@ def analyze_coin(symbol):
         )
 
 
-
         exhaustion = detect_pump_exhaustion(
 
             df
 
         )
-
 
 
         liquidation = detect_liquidation_pressure(
@@ -166,7 +161,10 @@ def analyze_coin(symbol):
             "exhaustion": exhaustion,
 
 
-            "liquidation": liquidation
+            "liquidation": liquidation,
+
+
+            "btc": btc_status
 
         }
 
@@ -183,7 +181,6 @@ def analyze_coin(symbol):
         )
 
 
-
         return result
 
 
@@ -192,13 +189,9 @@ def analyze_coin(symbol):
 
 
         print(
-
             "ERROR:",
-
             symbol,
-
             e
-
         )
 
 
@@ -233,6 +226,19 @@ def run():
     # --------------------------------------------------------
 
 
+    btc_status = {
+
+
+        "market": "NEUTRAL",
+
+        "score": 0,
+
+        "reasons": []
+
+    }
+
+
+
     try:
 
 
@@ -247,7 +253,6 @@ def run():
         )
 
 
-
         btc_indicators = analyze_indicators(
 
             btc_df
@@ -255,13 +260,11 @@ def run():
         )
 
 
-
         btc_status = analyze_btc(
 
             btc_indicators
 
         )
-
 
 
         print()
@@ -285,8 +288,6 @@ def run():
             "BTC FILTER ERROR:",
             e
         )
-
-
 
 
 
@@ -330,7 +331,6 @@ def run():
 
 
 
-
     results = []
 
 
@@ -345,15 +345,20 @@ def run():
 
         tasks = [
 
+
             executor.submit(
 
                 analyze_coin,
 
-                symbol
+                symbol,
+
+                btc_status
 
             )
 
+
             for symbol in symbols
+
 
         ]
 
@@ -366,12 +371,9 @@ def run():
             data = task.result()
 
 
-
             if data:
 
-
                 results.append(data)
-
 
 
 
@@ -384,7 +386,6 @@ def run():
     for item in results:
 
 
-
         signal = final_signal(
 
             item
@@ -394,7 +395,6 @@ def run():
 
 
         if signal["signal"] != "NO TRADE":
-
 
 
             item["final"] = signal
@@ -415,7 +415,6 @@ def run():
 
 
 
-
     print()
 
     print(
@@ -425,8 +424,6 @@ def run():
     print(
         "=" * 60
     )
-
-
 
 
 
@@ -453,53 +450,33 @@ def run():
         print()
 
         print(
-
             item["symbol"]
-
         )
 
 
-
         print(
-
             "SIDE:",
-
             final["signal"]
-
         )
 
 
-
         print(
-
             "PROBABILITY:",
-
             final["score"],
-
             "%"
-
         )
 
 
-
         print(
-
             "STATUS:",
-
             final["quality"]
-
         )
-
 
 
         print(
-
             "REASONS:",
-
             final["reason"]
-
         )
-
 
 
         plan = create_trade_plan(
@@ -513,56 +490,39 @@ def run():
         if plan:
 
 
-
             print(
-
                 "ENTRY:",
-
                 plan["entry"]
-
             )
 
 
             print(
-
                 "SL:",
-
                 plan["stop_loss"]
-
             )
 
 
             print(
-
                 "TP1:",
-
                 plan["tp1"]
-
             )
 
 
             print(
-
                 "TP2:",
-
                 plan["tp2"]
-
             )
 
 
 
         print(
-
             "-" * 40
-
         )
 
 
 
 
 
-
 if __name__ == "__main__":
-
 
     run()

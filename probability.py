@@ -1,8 +1,7 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# PROBABILITY ENGINE V10
-# RSI + EMA + FUNDING + OI
-# PUMP CONTEXT + WHALE + EXHAUSTION
+# PROBABILITY ENGINE V11
+# + BTC MARKET FILTER
 # ============================================================
 
 
@@ -89,9 +88,9 @@ def calculate_probability(indicators, market_data=None):
     ):
 
 
-        long_score += 15
+        long_score += 10
 
-        short_score += 15
+        short_score += 10
 
 
         long_reasons.append(
@@ -129,7 +128,6 @@ def calculate_probability(indicators, market_data=None):
                 long_reasons.append(
                     "Negative Funding Crowd"
                 )
-
 
 
             elif funding > 0:
@@ -176,8 +174,9 @@ def calculate_probability(indicators, market_data=None):
 
 
     # ========================================================
-    # PUMP CONTEXT
+    # PUMP / DUMP CONTEXT
     # ========================================================
+
 
     pump_score = indicators.get(
         "pump_score",
@@ -196,10 +195,6 @@ def calculate_probability(indicators, market_data=None):
         )
 
 
-
-    # ========================================================
-    # DUMP CONTEXT
-    # ========================================================
 
     dump_score = indicators.get(
         "dump_score",
@@ -220,8 +215,9 @@ def calculate_probability(indicators, market_data=None):
 
 
     # ========================================================
-    # WHALE PRESSURE
+    # WHALE
     # ========================================================
+
 
     if market_data:
 
@@ -234,51 +230,50 @@ def calculate_probability(indicators, market_data=None):
         if whale:
 
 
-            whale_side = whale.get(
+            side = whale.get(
                 "side"
             )
 
 
-            whale_score = whale.get(
+            score = whale.get(
                 "score",
                 0
             )
 
 
-            whale_reasons = whale.get(
+            reasons = whale.get(
                 "reasons",
                 []
             )
 
 
+            if side == "SELL":
 
-            if whale_side == "SELL":
 
-
-                short_score += whale_score
+                short_score += score
 
 
                 short_reasons.extend(
-                    whale_reasons
+                    reasons
                 )
 
 
+            elif side == "BUY":
 
-            elif whale_side == "BUY":
 
-
-                long_score += whale_score
+                long_score += score
 
 
                 long_reasons.extend(
-                    whale_reasons
+                    reasons
                 )
 
 
 
     # ========================================================
-    # EXHAUSTION ENGINE
+    # EXHAUSTION
     # ========================================================
+
 
     if market_data:
 
@@ -291,57 +286,107 @@ def calculate_probability(indicators, market_data=None):
         if exhaustion:
 
 
-            exhaustion_side = exhaustion.get(
+            side = exhaustion.get(
                 "side"
             )
 
 
-            exhaustion_score = exhaustion.get(
+            score = exhaustion.get(
                 "score",
                 0
             )
 
 
-            exhaustion_reasons = exhaustion.get(
+            reasons = exhaustion.get(
                 "reasons",
                 []
             )
 
 
+            if side == "SHORT":
 
-            if exhaustion_side == "SHORT":
 
-
-                short_score += exhaustion_score
+                short_score += score
 
 
                 short_reasons.extend(
-                    exhaustion_reasons
+                    reasons
                 )
 
 
+            elif side == "LONG":
 
-            elif exhaustion_side == "LONG":
 
-
-                long_score += exhaustion_score
+                long_score += score
 
 
                 long_reasons.extend(
-                    exhaustion_reasons
+                    reasons
                 )
 
 
 
     # ========================================================
-    # MULTI FACTOR BOOSTER
+    # BTC MARKET FILTER
+    # ========================================================
+
+
+    if market_data:
+
+
+        btc = market_data.get(
+            "btc"
+        )
+
+
+        if btc:
+
+
+            btc_market = btc.get(
+                "market"
+            )
+
+
+
+            if btc_market == "BEARISH":
+
+
+                long_score -= 15
+
+
+                short_score += 10
+
+
+                short_reasons.append(
+                    "BTC Bearish Filter"
+                )
+
+
+
+            elif btc_market == "BULLISH":
+
+
+                long_score += 10
+
+
+                short_score -= 10
+
+
+                long_reasons.append(
+                    "BTC Bullish Filter"
+                )
+
+
+
+    # ========================================================
+    # MULTI FACTOR
     # ========================================================
 
 
     if len(short_reasons) >= 3:
 
 
-        short_score += 15
+        short_score += 10
 
 
         short_reasons.append(
@@ -353,7 +398,7 @@ def calculate_probability(indicators, market_data=None):
     if len(long_reasons) >= 3:
 
 
-        long_score += 15
+        long_score += 10
 
 
         long_reasons.append(
@@ -365,15 +410,15 @@ def calculate_probability(indicators, market_data=None):
     return {
 
 
-        "long_probability": min(
-            long_score,
-            100
+        "long_probability": max(
+            0,
+            min(long_score,95)
         ),
 
 
-        "short_probability": min(
-            short_score,
-            100
+        "short_probability": max(
+            0,
+            min(short_score,95)
         ),
 
 
@@ -404,30 +449,14 @@ def get_signal(probability):
 
 
 
-    if (
-
-        long_score >= MIN_SIGNAL_SCORE
-
-        and
-
-        long_score > short_score
-
-    ):
+    if long_score >= MIN_SIGNAL_SCORE and long_score > short_score:
 
 
         return "LONG"
 
 
 
-    elif (
-
-        short_score >= MIN_SIGNAL_SCORE
-
-        and
-
-        short_score > long_score
-
-    ):
+    if short_score >= MIN_SIGNAL_SCORE and short_score > long_score:
 
 
         return "SHORT"
