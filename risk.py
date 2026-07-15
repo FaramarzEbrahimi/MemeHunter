@@ -1,42 +1,10 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# FINAL RISK & SIGNAL ENGINE
+# RISK ENGINE V11
+# SIGNAL QUALITY CALIBRATION
 # ============================================================
 
 
-# ------------------------------------------------------------
-# Confidence Level
-# ------------------------------------------------------------
-
-def get_confidence(score):
-
-
-    if score >= 80:
-
-        return "STRONG"
-
-
-    elif score >= 60:
-
-        return "GOOD"
-
-
-    elif score >= 40:
-
-        return "WEAK"
-
-
-    else:
-
-        return "LOW"
-
-
-
-
-
-# ------------------------------------------------------------
-# Final Signal Resolver
-# ------------------------------------------------------------
 
 def final_signal(data):
 
@@ -54,100 +22,120 @@ def final_signal(data):
 
 
 
-    # اختلاف برای جلوگیری از سیگنال متناقض
-
-    difference = abs(
-        long_score - short_score
-    )
-
-
-
-    if difference < 10:
-
-        return {
-
-            "signal": "NO TRADE",
-
-            "score": max(
-                long_score,
-                short_score
-            ),
-
-            "confidence": "CONFLICT",
-
-            "reason": "LONG/SHORT conflict"
-
-        }
-
-
-
-    # LONG
-
     if long_score > short_score:
 
 
-        return {
+        score = long_score
+
+        side = "LONG"
 
 
-            "signal": "LONG",
-
-
-            "score": long_score,
-
-
-            "confidence":
-                get_confidence(
-                    long_score
-                ),
-
-
-            "reason":
-                data.get(
-                    "long_reasons",
-                    []
-                )
-
-        }
+        reasons = data.get(
+            "long_reasons",
+            []
+        )
 
 
 
+    elif short_score > long_score:
 
-    # SHORT
+
+        score = short_score
+
+        side = "SHORT"
+
+
+        reasons = data.get(
+            "short_reasons",
+            []
+        )
+
+
 
     else:
 
 
         return {
 
-
-            "signal": "SHORT",
-
-
-            "score": short_score,
-
-
-            "confidence":
-                get_confidence(
-                    short_score
-                ),
-
-
-            "reason":
-                data.get(
-                    "short_reasons",
-                    []
-                )
+            "signal": "NO TRADE"
 
         }
 
 
 
 
+    # ========================================================
+    # Probability Calibration
+    # ========================================================
 
 
-# ------------------------------------------------------------
-# Trade Plan
-# ------------------------------------------------------------
+    if score > 95:
+
+        score = 95
+
+
+
+    # ========================================================
+    # Quality Ranking
+    # ========================================================
+
+
+    if score >= 90:
+
+
+        quality = "SNIPER SETUP"
+
+
+
+    elif score >= 80:
+
+
+        quality = "STRONG SETUP"
+
+
+
+    elif score >= 65:
+
+
+        quality = "TRADE READY"
+
+
+
+    elif score >= 50:
+
+
+        quality = "WATCHLIST"
+
+
+
+    else:
+
+
+        quality = "EARLY SETUP"
+
+
+
+
+
+    return {
+
+
+        "signal": side,
+
+
+        "score": score,
+
+
+        "quality": quality,
+
+
+        "reason": reasons
+
+    }
+
+
+
+
 
 def create_trade_plan(signal):
 
@@ -160,17 +148,14 @@ def create_trade_plan(signal):
 
             "entry": "CURRENT PRICE",
 
-
             "stop_loss": "-2%",
-
 
             "tp1": "+3%",
 
-
             "tp2": "+5%"
 
-
         }
+
 
 
 
@@ -182,15 +167,11 @@ def create_trade_plan(signal):
 
             "entry": "CURRENT PRICE",
 
-
             "stop_loss": "+2%",
-
 
             "tp1": "-3%",
 
-
             "tp2": "-5%"
-
 
         }
 
