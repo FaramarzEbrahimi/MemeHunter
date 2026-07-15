@@ -1,44 +1,29 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# MARKET DATA API
+# BINANCE MARKET API
+# STABLE CONNECTION VERSION
 # ============================================================
 
+
 import requests
-import pandas as pd
 import time
+import pandas as pd
+
 
 from config import BINANCE_FUTURES_URL
 
 
 
+
+
 # ------------------------------------------------------------
-# Get Candlestick Data
+# Safe Request
 # ------------------------------------------------------------
 
-def get_klines(
-    symbol,
-    interval="5m",
-    limit=100
-):
-
-    url = f"{BINANCE_FUTURES_URL}/fapi/v1/klines"
+def safe_request(url, params=None, retries=3):
 
 
-    params = {
-
-        "symbol": symbol,
-
-        "interval": interval,
-
-        "limit": limit
-
-    }
-
-
-
-    # Retry system
-
-    for attempt in range(3):
+    for attempt in range(retries):
 
         try:
 
@@ -49,7 +34,7 @@ def get_klines(
 
                 params=params,
 
-                timeout=20
+                timeout=8
 
             )
 
@@ -57,53 +42,120 @@ def get_klines(
             response.raise_for_status()
 
 
-            data = response.json()
+            return response.json()
 
 
 
-            if not isinstance(data, list):
-
-                return None
+        except Exception as e:
 
 
+            print(
 
-            df = pd.DataFrame(
+                "API RETRY",
 
-                data,
+                attempt + 1,
 
-                columns=[
+                "/",
 
-                    "open_time",
-
-                    "open",
-
-                    "high",
-
-                    "low",
-
-                    "close",
-
-                    "volume",
-
-                    "close_time",
-
-                    "quote_volume",
-
-                    "trades",
-
-                    "taker_buy_base",
-
-                    "taker_buy_quote",
-
-                    "ignore"
-
-                ]
+                retries
 
             )
 
 
+            time.sleep(2)
 
-            numeric_columns = [
+
+
+    return None
+
+
+
+
+
+
+
+# ------------------------------------------------------------
+# Get Klines
+# ------------------------------------------------------------
+
+def get_klines(
+
+        symbol,
+
+        interval="5m",
+
+        limit=100
+
+):
+
+
+    url = (
+
+        BINANCE_FUTURES_URL
+
+        +
+
+        "/fapi/v1/klines"
+
+    )
+
+
+
+    params = {
+
+
+        "symbol": symbol,
+
+
+        "interval": interval,
+
+
+        "limit": limit
+
+    }
+
+
+
+
+    data = safe_request(
+
+        url,
+
+        params
+
+    )
+
+
+
+    if data is None:
+
+
+        print(
+
+            "KLINE FAILED:",
+
+            symbol
+
+        )
+
+
+        return None
+
+
+
+
+
+    try:
+
+
+
+        df = pd.DataFrame(
+
+            data,
+
+            columns=[
+
+                "open_time",
 
                 "open",
 
@@ -113,108 +165,77 @@ def get_klines(
 
                 "close",
 
-                "volume"
+                "volume",
+
+                "close_time",
+
+                "quote_volume",
+
+                "trades",
+
+                "taker_buy_base",
+
+                "taker_buy_quote",
+
+                "ignore"
 
             ]
 
-
-
-            for col in numeric_columns:
-
-
-                df[col] = pd.to_numeric(
-
-                    df[col],
-
-                    errors="coerce"
-
-                )
-
-
-
-            return df
-
-
-
-        except Exception as e:
-
-
-            if attempt < 2:
-
-                time.sleep(2)
-
-                continue
-
-
-
-            print(
-
-                "KLINE ERROR:",
-
-                symbol,
-
-                e
-
-            )
-
-
-            return None
+        )
 
 
 
 
 
-# ------------------------------------------------------------
-# Market Test
-# ------------------------------------------------------------
+        numeric_columns = [
 
-def test_market_data(symbol="BTCUSDT"):
+            "open",
+
+            "high",
+
+            "low",
+
+            "close",
+
+            "volume",
+
+            "taker_buy_base",
+
+            "taker_buy_quote"
+
+        ]
 
 
-    df = get_klines(symbol)
 
 
 
-    if df is not None:
+        for col in numeric_columns:
+
+
+            df[col] = df[col].astype(float)
+
+
+
+
+
+        return df
+
+
+
+
+
+    except Exception as e:
 
 
         print(
 
-            "✅ Market Data OK:",
+            "DATA ERROR:",
 
-            symbol
+            symbol,
 
-        )
-
-
-        print(
-
-            df.tail()
+            e
 
         )
 
 
-        return True
-
-
-
-    else:
-
-
-        print(
-
-            "❌ Market Data Failed"
-
-        )
-
-
-        return False
-
-
-
-
-
-if __name__ == "__main__":
-
-
-    test_market_data()
+        return None
