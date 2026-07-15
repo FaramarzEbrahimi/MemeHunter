@@ -1,8 +1,8 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# PROBABILITY ENGINE V9
-# + CONTEXT
-# + WHALE PRESSURE
+# PROBABILITY ENGINE V10
+# RSI + EMA + FUNDING + OI
+# PUMP CONTEXT + WHALE + EXHAUSTION
 # ============================================================
 
 
@@ -52,7 +52,7 @@ def calculate_probability(indicators, market_data=None):
 
 
     # ========================================================
-    # EMA
+    # EMA TREND
     # ========================================================
 
     trend = indicators.get(
@@ -80,7 +80,7 @@ def calculate_probability(indicators, market_data=None):
 
 
     # ========================================================
-    # Volume
+    # VOLUME
     # ========================================================
 
     if indicators.get(
@@ -106,7 +106,7 @@ def calculate_probability(indicators, market_data=None):
 
 
     # ========================================================
-    # Funding
+    # FUNDING
     # ========================================================
 
     if market_data:
@@ -122,16 +122,21 @@ def calculate_probability(indicators, market_data=None):
 
             if funding < 0:
 
+
                 long_score += 20
+
 
                 long_reasons.append(
                     "Negative Funding Crowd"
                 )
 
 
+
             elif funding > 0:
 
+
                 short_score += 20
+
 
                 short_reasons.append(
                     "Positive Funding Crowd"
@@ -140,7 +145,7 @@ def calculate_probability(indicators, market_data=None):
 
 
     # ========================================================
-    # Open Interest
+    # OPEN INTEREST
     # ========================================================
 
     if market_data:
@@ -171,20 +176,13 @@ def calculate_probability(indicators, market_data=None):
 
 
     # ========================================================
-    # Pump / Dump Context
+    # PUMP CONTEXT
     # ========================================================
 
     pump_score = indicators.get(
         "pump_score",
         0
     )
-
-
-    dump_score = indicators.get(
-        "dump_score",
-        0
-    )
-
 
 
     if pump_score > 0:
@@ -197,6 +195,16 @@ def calculate_probability(indicators, market_data=None):
             "Strong Pump Context"
         )
 
+
+
+    # ========================================================
+    # DUMP CONTEXT
+    # ========================================================
+
+    dump_score = indicators.get(
+        "dump_score",
+        0
+    )
 
 
     if dump_score > 0:
@@ -212,7 +220,7 @@ def calculate_probability(indicators, market_data=None):
 
 
     # ========================================================
-    # Whale Pressure
+    # WHALE PRESSURE
     # ========================================================
 
     if market_data:
@@ -226,104 +234,107 @@ def calculate_probability(indicators, market_data=None):
         if whale:
 
 
-            side = whale.get(
+            whale_side = whale.get(
                 "side"
             )
 
 
-            score = whale.get(
+            whale_score = whale.get(
                 "score",
                 0
             )
 
 
-            reasons = whale.get(
+            whale_reasons = whale.get(
                 "reasons",
                 []
             )
 
 
 
-            if side == "SELL":
+            if whale_side == "SELL":
 
 
-                short_score += score
+                short_score += whale_score
 
 
                 short_reasons.extend(
-                    reasons
+                    whale_reasons
                 )
 
 
 
-            elif side == "BUY":
+            elif whale_side == "BUY":
 
 
-                long_score += score
+                long_score += whale_score
 
 
                 long_reasons.extend(
-                    reasons
+                    whale_reasons
                 )
 
 
 
     # ========================================================
-    # Liquidation
+    # EXHAUSTION ENGINE
     # ========================================================
 
     if market_data:
 
 
-        liquidation = market_data.get(
-            "liquidation"
+        exhaustion = market_data.get(
+            "exhaustion"
         )
 
 
-        if liquidation:
+        if exhaustion:
 
 
-            side = liquidation.get(
+            exhaustion_side = exhaustion.get(
                 "side"
             )
 
 
-            score = liquidation.get(
+            exhaustion_score = exhaustion.get(
                 "score",
                 0
             )
 
 
-            reasons = liquidation.get(
+            exhaustion_reasons = exhaustion.get(
                 "reasons",
                 []
             )
 
 
 
-            if side == "LONG":
+            if exhaustion_side == "SHORT":
 
 
-                long_score += score
+                short_score += exhaustion_score
 
-                long_reasons.extend(
-                    reasons
+
+                short_reasons.extend(
+                    exhaustion_reasons
                 )
 
 
-            elif side == "SHORT":
+
+            elif exhaustion_side == "LONG":
 
 
-                short_score += score
+                long_score += exhaustion_score
 
-                short_reasons.extend(
-                    reasons
+
+                long_reasons.extend(
+                    exhaustion_reasons
                 )
 
 
 
     # ========================================================
-    # Multi Factor Booster
+    # MULTI FACTOR BOOSTER
     # ========================================================
 
 

@@ -1,6 +1,6 @@
 # ============================================================
 # MEMEHUNTER AI V2
-# PUMP EXHAUSTION ENGINE
+# EXHAUSTION ENGINE V2
 # ============================================================
 
 
@@ -8,6 +8,9 @@ def detect_pump_exhaustion(df):
 
 
     result = {
+
+
+        "side": None,
 
 
         "score": 0,
@@ -19,126 +22,53 @@ def detect_pump_exhaustion(df):
 
 
 
-    if df is None or len(df) < 20:
-
+    if df is None or len(df) < 30:
 
         return result
 
 
 
 
-
-    # آخرین قیمت ها
-
-    close_now = df["close"].iloc[-1]
+    last = df.iloc[-1]
 
 
-    close_20 = df["close"].iloc[-20]
+    avg_volume = df["volume"].mean()
 
 
 
-    change = (
+    volume_ratio = (
 
-        (close_now - close_20)
+        last["volume"]
 
         /
 
-        close_20
-
-    ) * 100
-
-
-
-
-
-    # -------------------------
-    # Strong Pump
-    # -------------------------
-
-
-    if change > 15:
-
-
-        result["score"] += 15
-
-
-        result["reasons"].append(
-
-            "Strong Pump"
-
-        )
-
-
-
-
-
-    # -------------------------
-    # Momentum slowing
-    # -------------------------
-
-
-    last_candle = df.iloc[-1]
-
-
-    previous = df.iloc[-2]
-
-
-
-    if (
-
-        last_candle["close"]
-
-        <
-
-        previous["close"]
-
-        and
-
-        last_candle["high"]
-
-        >
-
-        previous["high"]
-
-    ):
-
-
-
-        result["score"] += 15
-
-
-        result["reasons"].append(
-
-            "Price Rejection"
-
-        )
-
-
-
-
-
-
-    # -------------------------
-    # Volume exhaustion
-    # -------------------------
-
-
-    avg_volume = (
-
-        df["volume"]
-
-        .iloc[-20:]
-
-        .mean()
+        avg_volume
 
     )
 
 
-    current_volume = df["volume"].iloc[-1]
+
+    price_change = (
+
+        last["close"]
+
+        -
+
+        df["close"].iloc[-20]
+
+    ) / df["close"].iloc[-20] * 100
 
 
 
-    if current_volume > avg_volume * 2:
+
+
+
+    # ========================================================
+    # Volume Climax
+    # ========================================================
+
+
+    if volume_ratio > 3:
 
 
 
@@ -147,9 +77,102 @@ def detect_pump_exhaustion(df):
 
         result["reasons"].append(
 
-            "Volume Exhaustion"
+            "Volume Climax"
 
         )
+
+
+
+
+
+
+    # ========================================================
+    # Strong Pump Extension
+    # ========================================================
+
+
+    if price_change > 10:
+
+
+
+        result["side"] = "SHORT"
+
+
+        result["score"] += 15
+
+
+        result["reasons"].append(
+
+            "Price Extension"
+
+        )
+
+
+
+
+
+
+    # ========================================================
+    # Weak Candle After Pump
+    # ========================================================
+
+
+    candle_strength = abs(
+
+        last["close"]
+
+        -
+
+        last["open"]
+
+    )
+
+
+
+    candle_range = (
+
+        last["high"]
+
+        -
+
+        last["low"]
+
+    )
+
+
+
+    if candle_range > 0:
+
+
+
+        body_ratio = (
+
+            candle_strength
+
+            /
+
+            candle_range
+
+        )
+
+
+
+        if body_ratio < 0.3 and price_change > 5:
+
+
+
+            result["side"] = "SHORT"
+
+
+            result["score"] += 10
+
+
+            result["reasons"].append(
+
+                "Momentum Exhaustion"
+
+            )
+
 
 
 
