@@ -17,3 +17,4 @@ android.logcat_filters = *:S
 [buildozer]
 log_level = 2
 warn_on_root = 1
+android.build_tools_version = 33.0.0
