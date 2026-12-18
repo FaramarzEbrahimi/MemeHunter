@@ -13,18 +13,22 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y openjdk-17-jdk git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 cmake libffi-dev libssl-dev
           pip install buildozer cython
-      - name: Create fake sdkmanager structure to satisfy Buildozer
+      - name: First pass to download SDK
+        run: buildozer -v android debug || true
+      - name: Copy real sdkmanager to tools/bin
         run: |
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
-          mkdir -p "$SDK_DIR/tools/bin"
-          cat > "$SDK_DIR/tools/bin/sdkmanager" << 'SCRIPT'
-          #!/bin/bash
-          # Fake sdkmanager that always succeeds
-          exit 0
-          SCRIPT
-          chmod +x "$SDK_DIR/tools/bin/sdkmanager"
-          echo "Fake sdkmanager created"
-      - name: Build APK
+          if [ -f "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+            mkdir -p "$SDK_DIR/tools/bin"
+            cp "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" "$SDK_DIR/tools/bin/"
+            chmod +x "$SDK_DIR/tools/bin/sdkmanager"
+            echo "Real sdkmanager copied"
+          else
+            echo "cmdline-tools not found, listing SDK dir:"
+            ls -la "$SDK_DIR" || true
+            find "$SDK_DIR" -name "sdkmanager" 2>/dev/null || true
+          fi
+      - name: Second pass to build
         run: buildozer -v android debug
       - name: Upload APK
         uses: actions/upload-artifact@v4
