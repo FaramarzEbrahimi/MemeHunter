@@ -1,0 +1,42 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 cmake libffi-dev libssl-dev
+          pip install buildozer cython==0.29.33
+      - name: Install stable build-tools and filter sdkmanager
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;33.0.0" "platforms;android-33" "platform-tools"
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_DIR/build-tools" "$SDK_DIR/platforms" "$SDK_DIR/tools/bin"
+          cp -r "$ANDROID_HOME/build-tools/33.0.0" "$SDK_DIR/build-tools/"
+          cp -r "$ANDROID_HOME/platforms/android-33" "$SDK_DIR/platforms/"
+          cat > "$SDK_DIR/tools/bin/sdkmanager" << 'SCRIPT'
+          #!/bin/bash
+          if [[ "$*" == *"--list"* ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$@" | grep -v "rc"
+          else
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$@"
+          fi
+          SCRIPT
+          chmod +x "$SDK_DIR/tools/bin/sdkmanager"
+          echo "android.sdk_path = $SDK_DIR" >> buildozer.spec
+          echo "android.skip_update = True" >> buildozer.spec
+          echo "android.accept_sdk_license = True" >> buildozer.spec
+      - name: Build APK
+        run: buildozer -v android debug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: memehunter-apk
+          path: bin/*.apk
