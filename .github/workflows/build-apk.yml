@@ -13,14 +13,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y openjdk-17-jdk git zip unzip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 cmake libffi-dev libssl-dev
           pip install buildozer cython
-      - name: Pre-install stable build-tools
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;33.0.0"
-          mkdir -p ~/.buildozer/android/platform/android-sdk/build-tools
-          cp -r "$ANDROID_HOME/build-tools/33.0.0" ~/.buildozer/android/platform/android-sdk/build-tools/
       - name: Build APK
-        run: buildozer -v android debug
+        run: |
+          buildozer -v android debug || true
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          if [ -d "$SDK_DIR/cmdline-tools/latest" ] && [ ! -e "$SDK_DIR/tools" ]; then
+            ln -s cmdline-tools/latest "$SDK_DIR/tools"
+          fi
+          buildozer -v android debug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
