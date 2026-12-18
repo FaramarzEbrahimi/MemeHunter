@@ -8,6 +8,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
       - name: Install dependencies
         run: |
           sudo apt-get update
@@ -15,10 +17,8 @@ jobs:
           pip install buildozer cython
       - name: Pre-install build-tools 33.0.0
         run: |
-          sdkmanager --licenses || true
+          yes | sdkmanager --licenses || true
           sdkmanager "build-tools;33.0.0"
-        env:
-          ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
       - name: Build APK
         run: buildozer -v android debug
       - name: Upload APK
