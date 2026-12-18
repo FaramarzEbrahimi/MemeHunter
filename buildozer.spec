@@ -5,7 +5,7 @@ package.domain = org.memehunter
 source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,json,txt
 version = 1.0
-requirements = python3,requests
+requirements = python3,requests,charset-normalizer==2.1.1
 orientation = portrait
 fullscreen = 0
 android.permissions = INTERNET
