@@ -14,6 +14,7 @@ android.minapi = 24
 android.archs = arm64-v8a
 android.allow_backup = True
 android.logcat_filters = *:S
+android.pip_args = --no-binary :all:
 [buildozer]
 log_level = 2
 warn_on_root = 1
