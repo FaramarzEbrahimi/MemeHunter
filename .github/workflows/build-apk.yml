@@ -24,7 +24,16 @@ jobs:
           cp -r "$ANDROID_HOME/build-tools" "$SDK_DIR/"
           cp -r "$ANDROID_HOME/platforms" "$SDK_DIR/"
           cp -r "$ANDROID_HOME/platform-tools" "$SDK_DIR/" 2>/dev/null || true
-          ln -s cmdline-tools/latest "$SDK_DIR/tools"
+          mkdir -p "$SDK_DIR/tools/bin"
+          cat > "$SDK_DIR/tools/bin/sdkmanager" << 'SCRIPT'
+          #!/bin/bash
+          if [[ "$*" == *"--list"* ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$@" | grep -v "rc"
+          else
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$@"
+          fi
+          SCRIPT
+          chmod +x "$SDK_DIR/tools/bin/sdkmanager"
           echo "android.sdk_path = $SDK_DIR" >> buildozer.spec
           echo "android.skip_update = True" >> buildozer.spec
           echo "android.accept_sdk_license = True" >> buildozer.spec
