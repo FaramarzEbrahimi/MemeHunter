@@ -1,0 +1,6631 @@
+ safe_float(
+                market.get(
+                    "volume_ratio",
+                    1
+                )
+            ),
+
+
+            safe_float(
+                market.get(
+                    "acceleration",
+                    0
+                )
+            ),
+
+
+            safe_float(
+                market.get(
+                    "funding",
+                    0
+                )
+            )
+
+        )
+
+
+
+
+        hunter = result.get(
+            "hunter",
+            {}
+        )
+
+
+        decision = result.get(
+            "decision",
+            {}
+        )
+
+
+
+        score = hunter.get(
+            "total_score",
+            0
+        )
+
+
+
+        print("\nHUNTER")
+        print(
+            hunter
+        )
+
+
+        print("\nDECISION")
+        print(
+            decision
+        )
+
+
+
+
+        if score >= MIN_SCORE:
+
+
+            print("\n")
+            print(
+                "ðŸ”¥ðŸ”¥ðŸ”¥ LIVE SIGNAL ðŸ”¥ðŸ”¥ðŸ”¥"
+            )
+
+
+            print(
+                result
+            )
+
+
+            return result
+
+
+
+
+        else:
+
+
+            print(
+                "LOW SCORE"
+            )
+
+
+        return None
+
+
+
+
+
+    except Exception as e:
+
+
+        print(
+            "ANALYZE ERROR",
+            symbol,
+            e
+        )
+
+
+        return None
+
+
+
+
+
+
+# ============================================================
+# MAIN LOOP
+# ============================================================
+
+
+def run():
+
+
+    print("\n")
+    print("="*65)
+    print(
+        "ðŸ”¥ MEMEHUNTER V8.7 LIVE SCANNER"
+    )
+    print("="*65)
+
+
+
+    while True:
+
+
+
+        try:
+
+
+
+            candidates = get_candidates()
+
+
+
+            print()
+
+            print(
+                "SCAN SIZE:",
+                len(candidates)
+            )
+
+
+
+            signals = []
+
+
+
+            for item in candidates:
+
+
+
+                result = analyze_symbol(
+                    item
+                )
+
+
+                if result:
+
+
+                    signals.append(
+                        result
+                    )
+
+
+
+
+
+            print("\n")
+            print("="*65)
+            print(
+                "ðŸ”¥ TOP SIGNALS"
+            )
+            print("="*65)
+
+
+
+            if signals:
+
+
+
+                signals.sort(
+
+                    key=lambda x:
+
+                    x.get(
+                        "hunter",
+                        {}
+                    ).get(
+                        "total_score",
+                        0
+                    ),
+
+                    reverse=True
+
+                )
+
+
+
+                for s in signals:
+
+
+                    print()
+
+                    print(
+                        s
+                    )
+
+
+
+            else:
+
+
+                print(
+                    "NO HIGH CONFIDENCE SIGNAL"
+                )
+
+
+
+
+            print()
+
+            print(
+                "NEXT SCAN IN 30 MINUTES"
+            )
+
+
+
+            time.sleep(
+                SCAN_INTERVAL
+            )
+
+
+
+
+        except KeyboardInterrupt:
+
+
+            print(
+                "STOPPED"
+            )
+
+            break
+
+
+
+
+        except Exception as e:
+
+
+            print(
+                "MAIN ERROR",
+                e
+            )
+
+
+            time.sleep(
+                30
+            )
+
+
+
+
+
+
+# ============================================================
+# START
+# ============================================================
+
+
+if __name__ == "__main__":
+
+
+    run()
+============================================================
+FILE: logger.py
+SIZE: 2866 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7.5
+# LOGGER SYSTEM
+#
+# Features:
+# - Console Logging
+# - File Logging
+# - Timestamp
+# - 24/7 Scanner Ready
+# ============================================================
+
+
+import logging
+import os
+from datetime import datetime
+
+
+
+# ============================================================
+# LOG DIRECTORY
+# ============================================================
+
+
+LOG_DIR = "logs"
+
+
+if not os.path.exists(LOG_DIR):
+
+    os.makedirs(LOG_DIR)
+
+
+
+# ============================================================
+# DAILY LOG FILE
+# ============================================================
+
+
+log_file = os.path.join(
+
+    LOG_DIR,
+
+    f"memehunter_{datetime.now().strftime('%Y-%m-%d')}.log"
+
+)
+
+
+
+# ============================================================
+# LOGGER CONFIG
+# ============================================================
+
+
+logger = logging.getLogger(
+
+    "MEMEHUNTER"
+
+)
+
+
+logger.setLevel(
+
+    logging.INFO
+
+)
+
+
+
+# Prevent duplicate handlers
+
+if not logger.handlers:
+
+
+
+    # ----------------------------
+    # FILE HANDLER
+    # ----------------------------
+
+
+    file_handler = logging.FileHandler(
+
+        log_file,
+
+        encoding="utf-8"
+
+    )
+
+
+    file_handler.setLevel(
+
+        logging.INFO
+
+    )
+
+
+
+
+    # ----------------------------
+    # CONSOLE HANDLER
+    # ----------------------------
+
+
+    console_handler = logging.StreamHandler()
+
+
+    console_handler.setLevel(
+
+        logging.INFO
+
+    )
+
+
+
+
+    # ----------------------------
+    # FORMAT
+    # ----------------------------
+
+
+    formatter = logging.Formatter(
+
+        "%(asctime)s | %(levelname)s | %(message)s",
+
+        datefmt="%Y-%m-%d %H:%M:%S"
+
+    )
+
+
+
+    file_handler.setFormatter(
+
+        formatter
+
+    )
+
+
+    console_handler.setFormatter(
+
+        formatter
+
+    )
+
+
+
+    logger.addHandler(
+
+        file_handler
+
+    )
+
+
+    logger.addHandler(
+
+        console_handler
+
+    )
+
+
+
+
+
+# ============================================================
+# HELPER FUNCTIONS
+# ============================================================
+
+
+def log_info(message):
+
+
+    logger.info(
+
+        message
+
+    )
+
+
+
+
+def log_warning(message):
+
+
+    logger.warning(
+
+        message
+
+    )
+
+
+
+
+def log_error(message):
+
+
+    logger.error(
+
+        message
+
+    )
+
+
+
+
+def log_debug(message):
+
+
+    logger.debug(
+
+        message
+
+    )
+
+
+
+
+# ============================================================
+# TEST
+# ============================================================
+
+
+if __name__ == "__main__":
+
+
+    log_info(
+
+        "MEMEHUNTER LOGGER STARTED"
+
+    )
+============================================================
+FILE: loop.py
+SIZE: 1678 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER AI V6.1
+# AUTO SCANNER LOOP
+# RUN MAIN.PY ONLY
+# SCAN EVERY 30 MINUTES
+# ============================================================
+
+
+import time
+from datetime import datetime
+
+
+from main import run
+
+
+
+# 30 Minutes
+SCAN_INTERVAL = 1800
+
+
+
+def start_loop():
+
+
+    print()
+
+    print(
+        "ðŸ”¥ MEMEHUNTER AUTO LOOP STARTED"
+    )
+
+    print(
+        "=" * 60
+    )
+
+
+    print(
+        "SCAN INTERVAL:",
+        SCAN_INTERVAL // 60,
+        "MINUTES"
+    )
+
+
+    print(
+        "=" * 60
+    )
+
+
+
+    while True:
+
+
+        try:
+
+
+            print()
+
+            print(
+                "ðŸ•’ START SCAN:",
+                datetime.now()
+            )
+
+
+            print(
+                "=" * 60
+            )
+
+
+
+            # RUN MAIN ENGINE
+
+            run()
+
+
+
+            print()
+
+            print(
+                "âœ… SCAN FINISHED"
+            )
+
+
+            print(
+                "â³ WAITING",
+                SCAN_INTERVAL // 60,
+                "MINUTES FOR NEXT SCAN..."
+            )
+
+
+            print(
+                "=" * 60
+            )
+
+
+
+        except KeyboardInterrupt:
+
+
+            print()
+
+            print(
+                "ðŸ›‘ LOOP STOPPED BY USER"
+            )
+
+            break
+
+
+
+        except Exception as e:
+
+
+            print()
+
+            print(
+                "LOOP ERROR:",
+                e
+            )
+
+
+
+        time.sleep(
+            SCAN_INTERVAL
+        )
+
+
+
+
+
+
+if __name__ == "__main__":
+
+
+    start_loop()
+============================================================
+FILE: main copylastet.py
+SIZE: 9058 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER AI V6.3
+# MAIN ENGINE
+# BINANCE FUTURES SNIPER
+# TELEGRAM + HISTORY READY
+# CLEAN VERSION
+# ============================================================
+
+
+from concurrent.futures import (
+    ThreadPoolExecutor,
+    as_completed
+)
+
+
+from config import (
+    MAX_WORKERS,
+    TIMEFRAMES
+)
+
+
+from scanner import scan_market
+
+
+from api.market import get_klines
+
+
+from api.funding import get_funding_rate
+
+
+from api.open_interest import (
+    get_open_interest,
+    get_oi_change
+)
+
+
+from indicators import analyze_indicators
+
+
+from strategy import analyze_symbol
+
+
+from risk import (
+    final_signal,
+    create_trade_plan
+)
+
+
+from filter import filter_signals
+
+
+from whale import analyze_whale_pressure
+
+
+from exhaustion import detect_pump_exhaustion
+
+
+from liquidation import detect_liquidation_pressure
+
+
+from direction import detect_direction
+
+
+from confirmation import confirm_reversal
+
+
+from history import save_history
+
+
+
+# ============================================================
+# TELEGRAM
+# ============================================================
+
+
+try:
+
+    from telegram_bot import send_telegram
+
+
+except Exception:
+
+
+    def send_telegram(message):
+
+        pass
+
+
+
+# ============================================================
+# ANALYZE SINGLE COIN
+# ============================================================
+
+
+def analyze_coin(candidate):
+
+
+    try:
+
+
+        symbol = candidate["symbol"]
+
+
+
+        df = get_klines(
+
+            symbol,
+
+            interval=TIMEFRAMES["fast"],
+
+            limit=100
+
+        )
+
+
+
+        if df is None:
+
+            return None
+
+
+
+
+        indicators = analyze_indicators(df)
+
+
+
+        funding = get_funding_rate(symbol)
+
+
+
+        oi = get_open_interest(symbol)
+
+
+
+        oi_change = get_oi_change(symbol)
+
+
+
+        whale = analyze_whale_pressure(df)
+
+
+
+        exhaustion = detect_pump_exhaustion(df)
+
+
+
+        liquidation = detect_liquidation_pressure(df)
+
+
+
+        direction = detect_direction(candidate)
+
+
+
+        market_data = {
+
+
+            "funding": funding,
+
+
+            "open_interest": oi,
+
+
+            "oi_change": oi_change,
+
+
+            "df": df,
+
+
+            "whale": whale,
+
+
+            "exhaustion": exhaustion,
+
+
+            "liquidation": liquidation,
+
+
+            "direction": direction,
+
+
+            "market_type": candidate["type"],
+
+
+            "change": candidate["change"]
+
+        }
+
+
+
+        result = analyze_symbol(
+
+            symbol,
+
+            indicators,
+
+            market_data,
+
+            df
+
+        )
+
+
+
+        if result is None:
+
+            return None
+
+
+
+        result["symbol"] = symbol
+
+
+        result["market_type"] = candidate["type"]
+
+
+        result["change"] = candidate["change"]
+
+
+        result["direction"] = direction
+
+
+
+        confirmation = confirm_reversal(
+
+            df,
+
+            result["signal"]
+
+        )
+
+
+        result["confirmation"] = confirmation
+
+
+
+        return result
+
+
+
+
+    except Exception as e:
+
+
+        print(
+
+            "ANALYZE ERROR:",
+
+            candidate.get("symbol"),
+
+            e
+
+        )
+
+
+        return None
+
+
+
+
+# ============================================================
+# TELEGRAM MESSAGE BUILDER
+# ============================================================
+
+
+def create_message(results):
+
+
+    message = ""
+
+
+    message += "ðŸ”¥ MEMEHUNTER AI V6.3\n"
+
+    message += "====================\n\n"
+
+
+
+    for item in results[:10]:
+
+
+        final = item.get(
+
+            "final",
+
+            {}
+
+        )
+
+
+        confirmation = item.get(
+
+            "confirmation",
+
+            {}
+
+        )
+
+
+
+        message += (
+
+            f"ðŸª™ {item.get('symbol')}\n"
+
+        )
+
+
+        message += (
+
+            f"ðŸ“Œ SIDE: {final.get('signal')}\n"
+
+        )
+
+
+        message += (
+
+            f"ðŸ“Š SCORE: {final.get('score')}%\n"
+
+        )
+
+
+        message += (
+
+            f"âœ… CONFIRM: {confirmation.get('score',0)}%\n"
+
+        )
+
+
+        message += (
+
+            f"â­ QUALITY: {final.get('quality')}\n"
+
+        )
+
+
+        message += (
+
+            f"ðŸ“ˆ TYPE: {item.get('market_type')}\n"
+
+        )
+
+
+        message += (
+
+            f"ðŸ’¡ REASON: {final.get('reason',[])}\n\n"
+
+        )
+
+
+        message += (
+
+            "--------------------\n"
+
+        )
+
+
+    return message
+# ============================================================
+# RUN ENGINE
+# ============================================================
+
+
+def run():
+
+
+    print()
+
+    print(
+        "ðŸ”¥ MEMEHUNTER AI V6.3"
+    )
+
+    print(
+        "=" * 60
+    )
+
+
+
+    candidates = scan_market()
+
+
+
+    print()
+
+    print(
+        "Analyzing:",
+        len(candidates),
+        "symbols"
+    )
+
+
+
+    results = []
+
+
+
+    with ThreadPoolExecutor(
+        max_workers=MAX_WORKERS
+    ) as executor:
+
+
+
+        futures = [
+
+            executor.submit(
+                analyze_coin,
+                item
+            )
+
+            for item in candidates
+
+        ]
+
+
+
+        for future in as_completed(futures):
+
+
+            data = future.result()
+
+
+            if data:
+
+                results.append(data)
+
+
+
+
+
+    final_results = []
+
+
+
+    for item in results:
+
+
+        signal = final_signal(item)
+
+
+
+        if signal["signal"] != "NO TRADE":
+
+
+            item["final"] = signal
+
+
+            final_results.append(item)
+
+
+
+
+    print()
+
+    print(
+        "BEFORE FILTER:",
+        len(final_results)
+    )
+
+
+
+
+    final_results = filter_signals(
+
+        final_results
+
+    )
+
+
+
+
+
+    print()
+
+    print(
+        "ðŸ”¥ MEMEHUNTER AI V6.3 SNIPER RADAR"
+    )
+
+
+    print(
+        "=" * 60
+    )
+
+
+
+
+
+    if not final_results:
+
+
+        print(
+            "NO HIGH QUALITY SIGNAL"
+        )
+
+
+        return []
+
+
+
+
+
+    for item in final_results[:10]:
+
+
+        final = item.get(
+
+            "final",
+
+            {}
+
+        )
+
+
+        confirmation = item.get(
+
+            "confirmation",
+
+            {}
+
+        )
+
+
+
+        print()
+
+
+        print(
+            item["symbol"]
+        )
+
+
+
+        print(
+
+            "SIDE:",
+
+            final.get("signal")
+
+        )
+
+
+
+        print(
+
+            "PROBABILITY:",
+
+            final.get("score"),
+
+            "%"
+
+        )
+
+
+
+        print(
+
+            "QUALITY:",
+
+            final.get("quality")
+
+        )
+
+
+
+        print(
+
+            "CONFIRMATION:",
+
+            confirmation.get(
+
+                "score",
+
+                0
+
+            ),
+
+            "%"
+
+        )
+
+
+
+        print(
+
+            "REASONS:",
+
+            final.get(
+
+                "reason",
+
+                []
+
+            )
+
+        )
+
+
+
+        plan = create_trade_plan(
+
+            final.get("signal")
+
+        )
+
+
+
+        if plan:
+
+
+            print(
+
+                "ENTRY:",
+
+                plan.get("entry")
+
+            )
+
+
+            print(
+
+                "SL:",
+
+                plan.get("stop_loss")
+
+            )
+
+
+            print(
+
+                "TP1:",
+
+                plan.get("take_profit_1")
+
+            )
+
+
+            print(
+
+                "TP2:",
+
+                plan.get("take_profit_2")
+
+            )
+
+
+
+        print(
+
+            "-" * 50
+
+        )
+
+
+
+
+
+    # ========================================================
+    # SAVE HISTORY
+    # ========================================================
+
+
+    for item in final_results:
+
+
+        try:
+
+
+            save_history(item)
+
+
+        except Exception as e:
+
+
+            print(
+
+                "HISTORY ERROR:",
+
+                e
+
+            )
+
+
+
+
+
+    # ========================================================
+    # TELEGRAM
+    # ========================================================
+
+
+    try:
+
+
+        telegram_text = create_message(
+
+            final_results
+
+        )
+
+
+        send_telegram(
+
+            telegram_text
+
+        )
+
+
+        print(
+
+            "âœ… TELEGRAM SENT"
+
+        )
+
+
+
+    except Exception as e:
+
+
+        print(
+
+            "TELEGRAM ERROR:",
+
+            e
+
+        )
+
+
+
+
+
+    print()
+
+
+    print(
+
+        "âœ… SCAN FINISHED"
+
+    )
+
+
+
+    return final_results
+
+
+
+
+
+# ============================================================
+# START
+# ============================================================
+
+
+if __name__ == "__main__":
+
+
+    run()
+============================================================
+FILE: main.py
+SIZE: 10280 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER AI V6.3
+# MAIN ENGINE
+# BINANCE FUTURES SNIPER
+# TELEGRAM + HISTORY READY
+# CLEAN VERSION
+# ============================================================
+
+
+from concurrent.futures import (
+    ThreadPoolExecutor,
+    as_completed
+)
+
+
+from config import (
+    MAX_WORKERS,
+    TIMEFRAMES
+)
+
+
+from scanner import scan_market
+
+
+from api.market import get_klines
+
+
+from api.funding import get_funding_rate
+
+
+from api.open_interest import (
+    get_open_interest,
+    get_oi_change
+)
+
+
+from indicators import analyze_indicators
+
+
+from strategy import analyze_symbol
+
+
+from risk import (
+    final_signal,
+    create_trade_plan
+)
+
+
+from filter import filter_signals
+
+
+from whale import analyze_whale_pressure
+
+from momentum import get_momentum
+
+from meme_engine import calculate_meme_score
+from exhaustion import detect_pump_exhaustion
+
+
+from liquidation import detect_liquidation_pressure
+
+
+from direction import detect_direction
+
+
+from confirmation import confirm_reversal
+
+
+from history import save_history
+
+
+
+# ============================================================
+# TELEGRAM
+# ============================================================
+
+
+try:
+
+    from telegram_bot import send_telegram
+
+
+except Exception:
+
+
+    def send_telegram(message):
+
+        pass
+
+
+
+# ============================================================
+# ANALYZE SINGLE COIN
+# ============================================================
+
+
+def analyze_coin(candidate):
+
+
+    try:
+
+
+        symbol = candidate["symbol"]
+
+
+
+        df = get_klines(
+
+            symbol,
+
+            interval=TIMEFRAMES["fast"],
+
+            limit=100
+
+        )
+
+
+
+        if df is None:
+
+            return None
+
+
+
+
+        indicators = analyze_indicators(df)
+
+
+
+        funding = get_funding_rate(symbol)
+
+
+
+        oi = get_open_interest(symbol)
+
+
+
+        oi_change = get_oi_change(symbol)
+
+
+
+        whale = analyze_whale_pressure(df)
+                                                                                                                                                
+        
+
+
+        exhaustion = detect_pump_exhaustion(df)
+
+
+
+        liquidation = detect_liquidation_pressure(df)
+
+
+
+        direction = detect_direction(candidate)
+        # ================================
+        # MEME SCORE ANALYSIS
+        # ================================
+
+
+        momentum = get_momentum(symbol)
+
+
+        meme_score = calculate_meme_score(
+
+            candidate,
+
+            momentum,
+
+            oi_change=oi_change,
+
+            whale=whale
+
+        )
+        # ====================================================
+        # MEME DISCOVERY SCORE
+        # ====================================================
+
+        momentum = get_momentum(symbol)
+
+
+        meme_score = calculate_meme_score(
+
+            candidate,
+
+            momentum,
+
+            oi_change=oi_change,
+
+            whale=whale
+
+        )
+
+        market_data = {
+
+    "funding": funding,
+
+    "open_interest": oi,
+
+    "oi_change": oi_change,
+
+    "df": df,
+
+    "whale": whale,
+
+    "exhaustion": exhaustion,
+
+    "liquidation": liquidation,
+
+    "direction": direction,
+
+    "market_type": candidate["type"],
+
+    "change": candidate["change"],
+
+    "momentum": momentum,
+
+    "meme_score": meme_score
+
+}
+
+
+        result = analyze_symbol(
+
+            symbol,
+
+            indicators,
+
+            market_data,
+
+            df
+
+        )
+
+
+
+        if result is None:
+
+            return None
+
+
+
+        result["symbol"] = symbol
+
+
+        result["market_type"] = candidate["type"]
+
+
+        result["change"] = candidate["change"]
+
+
+        result["direction"] = direction
+        result["meme_score"] = meme_score
+
+
+        confirmation = confirm_reversal(
+
+            df,
+
+            result["signal"]
+
+        )
+
+
+        result["confirmation"] = confirmation
+
+
+
+        return result
+
+
+
+
+    except Exception as e:
+
+
+        print(
+
+            "ANALYZE ERROR:",
+
+            candidate.get("symbol"),
+
+            e
+
+        )
+
+
+        return None
+
+
+
+
+# ============================================================
+# TELEGRAM MESSAGE BUILDER
+# ============================================================
+
+
+def create_message(results):
+
+
+    message = ""
+
+
+    message += "ðŸ”¥ MEMEHUNTER AI V6.3\n"
+
+    message += "====================\n\n"
+
+
+
+    for item in results[:10]:
+
+
+        final = item.get(
+
+            "final",
+
+            {}
+
+        )
+
+
+        confirmation = item.get(
+
+            "confirmation",
+
+            {}
+
+        )
+
+
+
+        message += (
+
+            f"ðŸª™ {item.get('symbol')}\n"
+
+        )
+
+
+        message += (
+
+            f"ðŸ“Œ SIDE: {final.get('signal')}\n"
+
+        )
+
+
+        message += (
+
+            f"ðŸ“Š SCORE: {final.get('score')}%\n"
+
+        )
+
+
+        message += (
+
+            f"âœ… CONFIRM: {confirmation.get('score',0)}%\n"
+
+        )
+
+
+        message += (
+
+            f"â­ QUALITY: {final.get('quality')}\n"
+
+        )
+
+
+        message += (
+
+            f"ðŸ“ˆ TYPE: {item.get('market_type')}\n"
+
+        )
+
+
+        message += (
+
+            f"ðŸ’¡ REASON: {final.get('reason',[])}\n\n"
+
+        )
+
+
+        message += (
+
+            "--------------------\n"
+
+        )
+
+
+    return message
+# ============================================================
+# RUN ENGINE
+# ============================================================
+
+
+def run():
+
+
+    print()
+
+    print(
+        "ðŸ”¥ MEMEHUNTER AI V6.3"
+    )
+
+    print(
+        "=" * 60
+    )
+
+
+
+    candidates = scan_market()
+
+
+
+    print()
+
+    print(
+        "Analyzing:",
+        len(candidates),
+        "symbols"
+    )
+
+
+
+    results = []
+
+
+
+    with ThreadPoolExecutor(
+        max_workers=MAX_WORKERS
+    ) as executor:
+
+
+
+        futures = [
+
+            executor.submit(
+                analyze_coin,
+                item
+            )
+
+            for item in candidates
+
+        ]
+
+
+
+        for future in as_completed(futures):
+
+
+            data = future.result()
+
+
+            if data:
+
+                results.append(data)
+
+
+
+
+
+    final_results = []
+
+
+
+    for item in results:
+
+
+        signal = final_signal(item)
+
+
+
+        if signal["signal"] != "NO TRADE":
+
+
+            item["final"] = signal
+
+
+            final_results.append(item)
+
+
+
+
+    print()
+    print(
+    "BEFORE FILTER:",
+    len(final_results)
+)                   
+    print()
+
+    print(
+        "ðŸ”¥ MEMEHUNTER AI V6.3 SNIPER RADAR"
+    )
+
+
+    print(
+        "=" * 60
+    )
+
+
+
+
+
+    if not final_results:
+
+
+        print(
+            "NO HIGH QUALITY SIGNAL"
+        )
+
+
+        return []
+
+
+
+
+
+    for item in final_results[:10]:
+
+
+        final = item.get(
+
+            "final",
+
+            {}
+
+        )
+
+
+        confirmation = item.get(
+
+            "confirmation",
+
+            {}
+
+        )
+
+
+
+        print()
+
+
+        print(
+            item["symbol"]
+        )
+
+
+
+        print(
+
+            "SIDE:",
+
+            final.get("signal")
+
+        )
+
+
+
+        print(
+
+            "PROBABILITY:",
+
+            final.get("score"),
+
+            "%"
+
+        )
+
+
+
+        print(
+
+            "QUALITY:",
+
+            final.get("quality")
+
+        )
+
+
+
+        print(
+
+            "CONFIRMATION:",
+
+            confirmation.get(
+
+                "score",
+
+                0
+
+            ),
+
+            "%"
+
+        )
+
+
+
+        print(
+
+            "REASONS:",
+
+            final.get(
+
+                "reason",
+
+                []
+
+            )
+
+        )
+        print()
+
+        print(
+            "MEME SCORE:",
+            item.get("meme_score", {}).get("score", 0)
+        )
+
+
+        print(
+            "CATEGORY:",
+            item.get("meme_score", {}).get("category", "")
+        )
+
+
+        print(
+            "MEME REASONS:",
+            item.get("meme_score", {}).get("reasons", [])
+        )
+
+
+        plan = create_trade_plan(
+
+            final.get("signal")
+
+        )
+
+
+
+        if plan:
+
+
+            print(
+
+                "ENTRY:",
+
+                plan.get("entry")
+
+            )
+
+
+            print(
+
+                "SL:",
+
+                plan.get("stop_loss")
+
+            )
+
+
+            print(
+
+                "TP1:",
+
+                plan.get("take_profit_1")
+
+            )
+
+
+            print(
+
+                "TP2:",
+
+                plan.get("take_profit_2")
+
+            )
+
+
+
+        print(
+
+            "-" * 50
+
+        )
+
+
+
+
+
+    # ========================================================
+    # SAVE HISTORY
+    # ========================================================
+
+
+    for item in final_results:
+
+
+        try:
+
+
+            save_history(item)
+
+
+        except Exception as e:
+
+
+            print(
+
+                "HISTORY ERROR:",
+
+                e
+
+            )
+
+
+
+
+
+    # ========================================================
+    # TELEGRAM
+    # ========================================================
+
+
+    try:
+
+
+        telegram_text = create_message(
+
+            final_results
+
+        )
+
+
+        send_telegram(
+
+            telegram_text
+
+        )
+
+
+        print(
+
+            "âœ… TELEGRAM SENT"
+
+        )
+
+
+
+    except Exception as e:
+
+
+        print(
+
+            "TELEGRAM ERROR:",
+
+            e
+
+        )
+
+
+
+
+
+    print()
+
+
+    print(
+
+        "âœ… SCAN FINISHED"
+
+    )
+
+
+
+    return final_results
+
+
+
+
+
+# ============================================================
+# START
+# ============================================================
+
+
+if __name__ == "__main__":
+
+
+    run()
+============================================================
+FILE: main_backup_v5.py
+SIZE: 11374 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER AI V4
+# MAIN ENGINE
+# BINANCE FUTURES SCANNER
+# WITH CONFIRMATION ENGINE
+# ============================================================
+
+
+from concurrent.futures import (
+    ThreadPoolExecutor,
+    as_completed
+)
+
+
+from config import (
+    MAX_WORKERS,
+    TIMEFRAMES
+)
+
+
+from scanner import scan_market
+
+
+from api.market import get_klines
+
+
+from api.funding import get_funding_rate
+
+
+from api.open_interest import (
+    get_open_interest,
+    get_oi_change
+)
+
+
+from indicators import analyze_indicators
+
+
+from strategy import analyze_symbol
+
+
+from risk import (
+    final_signal,
+    create_trade_plan
+)
+
+
+from filter import filter_signals
+
+
+from whale import analyze_whale_pressure
+
+
+from exhaustion import detect_pump_exhaustion
+
+
+from liquidation import detect_liquidation_pressure
+
+
+from direction import detect_direction
+
+
+from confirmation import confirm_reversal
+
+
+
+
+
+# ============================================================
+# ANALYZE COIN
+# ============================================================
+
+
+def analyze_coin(candidate):
+
+
+    try:
+
+
+        symbol = candidate["symbol"]
+
+
+
+
+
+        df = get_klines(
+
+            symbol,
+
+            interval=TIMEFRAMES["fast"],
+
+            limit=100
+
+        )
+
+
+
+
+
+        if df is None:
+
+
+            return None
+
+
+
+
+
+
+        indicators = analyze_indicators(
+
+            df
+
+        )
+
+
+
+
+
+
+        funding = get_funding_rate(
+
+            symbol
+
+        )
+
+
+
+
+
+        oi = get_open_interest(
+
+            symbol
+
+        )
+
+
+
+
+
+        oi_change = get_oi_change(
+
+            symbol
+
+        )
+
+
+
+
+
+        whale = analyze_whale_pressure(
+
+            df
+
+        )
+
+
+
+
+
+        exhaustion = detect_pump_exhaustion(
+
+            df
+
+        )
+
+
+
+
+
+        liquidation = detect_liquidation_pressure(
+
+            df
+
+        )
+
+
+
+
+
+        direction = detect_direction(
+
+            candidate
+
+        )
+
+
+
+
+
+
+        market_data = {
+
+
+            "funding": funding,
+
+
+            "open_interest": oi,
+
+
+            "oi_change": oi_change,
+
+
+            "df": df,
+
+
+            "whale": whale,
+
+
+            "exhaustion": exhaustion,
+
+
+            "liquidation": liquidation,
+
+
+            "direction": direction,
+
+
+            "market_type": candidate["type"],
+
+
+            "change": candidate["change"]
+
+        }
+
+
+
+
+
+
+
+        result = analyze_symbol(
+
+            symbol,
+
+            indicators,
+
+            market_data,
+
+            df
+
+        )
+
+
+
+
+
+
+
+        result["market_type"] = candidate["type"]
+
+
+        result["change"] = candidate["change"]
+
+
+        result["direction"] = direction
+
+
+
+
+
+
+        # ====================================================
+        # REVERSAL CONFIRMATION
+        # ====================================================
+
+
+        confirmation = confirm_reversal(
+
+            result["signal"],
+
+            df
+
+        )
+
+
+
+        result["confirmation"] = confirmation
+
+
+
+
+
+
+        return result
+
+
+
+
+
+
+    except Exception as e:
+
+
+
+        print(
+
+            "ERROR:",
+
+            candidate.get("symbol"),
+
+            e
+
+        )
+
+
+        return None
+    # ============================================================
+# RUN ENGINE
+# ============================================================
+
+
+def run():
+
+
+    print()
+
+    print(
+        "ðŸ”¥ MEMEHUNTER AI V4"
+    )
+
+
+    print(
+        "=" * 60
+    )
+
+
+
+    candidates = scan_market()
+
+
+
+    print()
+
+    print(
+        "Analyzing:",
+        len(candidates),
+        "symbols"
+    )
+
+
+
+
+
+    results = []
+
+
+
+
+
+    with ThreadPoolExecutor(
+
+        max_workers=MAX_WORKERS
+
+    ) as executor:
+
+
+
+        tasks = [
+
+
+
+            executor.submit(
+
+                analyze_coin,
+
+                item
+
+            )
+
+            for item in candidates
+
+        ]
+
+
+
+
+
+        for task in as_completed(tasks):
+
+
+            data = task.result()
+
+
+
+            if data:
+
+
+                results.append(data)
+
+
+
+
+
+
+
+    final_results = []
+
+
+
+
+
+    for item in results:
+
+
+
+        signal = final_signal(
+
+            item
+
+        )
+
+
+
+        if signal["signal"] != "NO TRADE":
+
+
+
+            item["final"] = signal
+
+
+
+            final_results.append(item)
+
+
+
+
+
+
+
+
+    final_results = filter_signals(
+
+        final_results
+
+    )
+
+
+
+
+
+
+
+    print()
+
+    print(
+
+        "ðŸ”¥ MEMEHUNTER SNIPER RADAR"
+
+    )
+
+
+    print(
+
+        "=" * 60
+
+    )
+
+
+
+
+
+
+
+    if not final_results:
+
+
+
+        print(
+
+            "NO HIGH QUALITY SIGNAL"
+
+        )
+
+
+        return
+
+
+
+
+
+
+
+    for item in final_results[:10]:
+
+
+
+
+        final = item["final"]
+
+
+
+
+
+        confirmation = item.get(
+
+            "confirmation",
+
+            {}
+
+        )
+
+
+
+
+
+        print()
+
+        print(
+
+            item["symbol"]
+
+        )
+
+
+
+
+
+        print(
+
+            "MARKET TYPE:",
+
+            item.get(
+
+                "market_type",
+
+                ""
+
+            ),
+
+            item.get(
+
+                "change",
+
+                0
+
+            ),
+
+            "%"
+
+        )
+
+
+
+
+
+        print(
+
+            "SIDE:",
+
+            final["signal"]
+
+        )
+
+
+
+
+
+        print(
+
+            "PROBABILITY:",
+
+            final["score"],
+
+            "%"
+
+        )
+
+
+
+
+
+        print(
+
+            "STATUS:",
+
+            final["quality"]
+
+        )
+
+
+
+
+
+        print(
+
+            "CONFIRMATION:",
+
+            confirmation.get(
+
+                "score",
+
+                0
+
+            ),
+
+            "%"
+
+        )
+
+
+
+
+
+        print(
+
+            "CONFIRM REASONS:",
+
+            confirmation.get(
+
+                "reasons",
+
+                []
+
+            )
+
+        )
+
+
+
+
+
+        print(
+
+            "REASONS:",
+
+            final.get(
+
+                "reason",
+
+                []
+
+            )
+
+        )
+
+
+
+
+
+
+
+        plan = create_trade_plan(
+
+            final["signal"]
+
+        )
+
+
+
+
+        if plan:
+
+
+
+            print(
+
+                "ENTRY:",
+
+                plan["entry"]
+
+            )
+
+
+
+            print(
+
+                "SL:",
+
+                plan["stop_loss"]
+
+            )
+
+
+
+            print(
+
+                "TP1:",
+
+                plan["take_profit_1"]
+
+            )
+
+
+
+            print(
+
+                "TP2:",
+
+                plan["take_profit_2"]
+
+            )
+
+
+
+
+
+
+        print(
+
+            "-" * 50
+
+        )
+
+
+
+
+
+
+
+
+
+if __name__ == "__main__":
+
+
+    run()
+    # ============================================================
+# RUN ENGINE
+# ============================================================
+
+
+def run():
+
+
+    print()
+
+    print(
+        "ðŸ”¥ MEMEHUNTER AI V5"
+    )
+
+
+    print(
+        "=" * 60
+    )
+
+
+
+    candidates = scan_market()
+
+
+
+    print()
+
+    print(
+        "Analyzing:",
+        len(candidates),
+        "symbols"
+    )
+
+
+
+    results = []
+
+
+
+    with ThreadPoolExecutor(
+
+        max_workers=MAX_WORKERS
+
+    ) as executor:
+
+
+
+        futures = [
+
+            executor.submit(
+
+                analyze_coin,
+
+                item
+
+            )
+
+            for item in candidates
+
+        ]
+
+
+
+        for future in as_completed(futures):
+
+
+            result = future.result()
+
+
+            if result:
+
+                results.append(result)
+
+
+
+
+    final_results = []
+
+
+
+    for item in results:
+
+
+
+        signal = final_signal(
+
+            item
+
+        )
+
+
+
+        if signal["signal"] != "NO TRADE":
+
+
+            item["final"] = signal
+
+
+            final_results.append(item)
+
+
+
+
+
+    final_results = filter_signals(
+
+        final_results
+
+    )
+
+
+
+
+    print()
+
+    print(
+
+        "ðŸ”¥ MEMEHUNTER SNIPER RADAR"
+
+    )
+
+
+    print(
+
+        "=" * 60
+
+    )
+
+
+
+
+
+    if not final_results:
+
+
+        print(
+
+            "NO HIGH QUALITY SIGNAL"
+
+        )
+
+
+        return
+
+
+
+
+
+    for item in final_results[:10]:
+
+
+        final = item["final"]
+
+
+        confirmation = item.get(
+
+            "confirmation",
+
+            {}
+
+        )
+
+
+
+        print()
+
+        print(
+
+            item["symbol"]
+
+        )
+
+
+
+        print(
+
+            "MARKET TYPE:",
+
+            item.get(
+
+                "market_type",
+
+                ""
+
+            ),
+
+            item.get(
+
+                "change",
+
+                0
+
+            ),
+
+            "%"
+
+        )
+
+
+
+        print(
+
+            "SIDE:",
+
+            final.get(
+
+                "signal",
+
+                ""
+
+            )
+
+        )
+
+
+
+        print(
+
+            "PROBABILITY:",
+
+            final.get(
+
+                "score",
+
+                0
+
+            ),
+
+            "%"
+
+        )
+
+
+
+        print(
+
+            "STATUS:",
+
+            final.get(
+
+                "quality",
+
+                ""
+
+            )
+
+        )
+
+
+
+        print(
+
+            "CONFIRMATION:",
+
+            confirmation.get(
+
+                "score",
+
+                0
+
+            ),
+
+            "%"
+
+        )
+
+
+
+        print(
+
+            "CONFIRM REASONS:",
+
+            confirmation.get(
+
+                "reasons",
+
+                []
+
+            )
+
+        )
+
+
+
+        print(
+
+            "REASONS:",
+
+            final.get(
+
+                "reason",
+
+                []
+
+            )
+
+        )
+
+
+
+        # ================================
+        # TRADE PLAN
+        # ================================
+
+
+        plan = create_trade_plan(
+
+            final.get(
+
+                "signal"
+
+            )
+
+        )
+
+
+
+        if plan:
+
+
+            print(
+
+                "ENTRY:",
+
+                plan.get(
+
+                    "entry",
+
+                    "MARKET"
+
+                )
+
+            )
+
+
+            print(
+
+                "SL:",
+
+                plan.get(
+
+                    "stop_loss",
+
+                    "-ATR"
+
+                )
+
+            )
+
+
+            print(
+
+                "TP1:",
+
+                plan.get(
+
+                    "take_profit_1",
+
+                    "+ATR x4"
+
+                )
+
+            )
+
+
+            print(
+
+                "TP2:",
+
+                plan.get(
+
+                    "take_profit_2",
+
+                    "+ATR x7"
+
+                )
+
+            )
+
+
+
+        print(
+
+            "-" * 50
+
+        )
+        # ============================================================
+# START
+# ============================================================
+
+
+if __name__ == "__main__":
+
+    run()
+============================================================
+FILE: main_before_v64.py
+SIZE: 10012 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER AI V6.3
+# MAIN ENGINE
+# BINANCE FUTURES SNIPER
+# TELEGRAM + HISTORY READY
+# ============================================================
+
+
+from concurrent.futures import (
+    ThreadPoolExecutor,
+    as_completed
+)
+
+
+from config import (
+    MAX_WORKERS,
+    TIMEFRAMES
+)
+
+
+from scanner import scan_market
+
+
+from api.market import get_klines
+
+
+from api.funding import get_funding_rate
+
+
+from api.open_interest import (
+    get_open_interest,
+    get_oi_change
+)
+
+
+from indicators import analyze_indicators
+
+
+from strategy import analyze_symbol
+
+
+from risk import (
+    final_signal,
+    create_trade_plan
+)
+
+from ai_score import calculate_ai_score, get_ai_status, calculate_bonus
+from filter import filter_signals
+
+
+from whale import analyze_whale_pressure
+
+
+from exhaustion import detect_pump_exhaustion
+
+
+from liquidation import detect_liquidation_pressure
+
+
+from direction import detect_direction
+
+
+from confirmation import confirm_reversal
+
+
+# ================================
+# HISTORY
+# ================================
+
+from history import save_history
+
+
+
+# ================================
+# TELEGRAM
+# ================================
+
+try:
+
+    from telegram_bot import send_telegram
+
+
+except Exception:
+
+
+    def send_telegram(message):
+
+        pass
+
+
+
+
+# ============================================================
+# ANALYZE SINGLE COIN
+# ============================================================
+
+
+def analyze_coin(candidate):
+
+
+    try:
+
+
+        symbol = candidate["symbol"]
+
+
+
+        df = get_klines(
+
+            symbol,
+
+            interval=TIMEFRAMES["fast"],
+
+            limit=100
+
+        )
+
+
+
+        if df is None:
+
+            return None
+
+
+
+
+
+        indicators = analyze_indicators(df)
+
+
+
+        funding = get_funding_rate(symbol)
+
+
+
+        oi = get_open_interest(symbol)
+
+
+
+        oi_change = get_oi_change(symbol)
+
+
+
+
+        whale = analyze_whale_pressure(df)
+
+
+
+        exhaustion = detect_pump_exhaustion(df)
+
+
+
+        liquidation = detect_liquidation_pressure(df)
+
+
+
+
+        direction = detect_direction(candidate)
+
+
+
+
+
+
+        market_data = {
+
+
+            "funding": funding,
+
+
+            "open_interest": oi,
+
+
+            "oi_change": oi_change,
+
+
+            "df": df,
+
+
+            "whale": whale,
+
+
+            "exhaustion": exhaustion,
+
+
+            "liquidation": liquidation,
+
+
+            "direction": direction,
+
+
+            "market_type": candidate["type"],
+
+
+            "change": candidate["change"]
+
+
+        }
+
+
+
+
+
+
+        result = analyze_symbol(
+
+            symbol,
+
+            indicators,
+
+            market_data,
+
+            df
+
+        )
+
+
+
+
+        if result is None:
+
+            return None
+
+
+
+
+
+        result["symbol"] = symbol
+
+
+        result["market_type"] = candidate["type"]
+
+
+        result["change"] = candidate["change"]
+
+
+        result["direction"] = direction
+
+
+
+
+
+        confirmation = confirm_reversal(
+
+            df,
+
+            result["signal"]
+
+        )
+
+
+
+        result["confirmation"] = confirmation
+
+
+
+
+        return result
+
+
+
+
+
+    except Exception as e:
+
+
+        print(
+
+            "ANALYZE ERROR:",
+
+            candidate.get("symbol"),
+
+            e
+
+        )
+
+
+        return None
+
+
+
+
+
+# ============================================================
+# TELEGRAM MESSAGE BUILDER
+# ============================================================
+
+
+def create_message(results):
+
+
+    message = ""
+
+
+    message += "ðŸ”¥ MEMEHUNTER AI V6.3\n"
+
+
+    message += "====================\n\n"
+
+
+
+
+    for item in results[:10]:
+
+
+        final = item.get(
+
+            "final",
+
+            {}
+
+        )
+
+
+        confirmation = item.get(
+
+            "confirmation",
+
+            {}
+
+        )
+
+
+
+        message += (
+
+            f"ðŸª™ {item.get('symbol')}\n"
+
+        )
+
+
+        message += (
+
+            f"ðŸ“Œ SIDE: {final.get('signal')}\n"
+
+        )
+
+
+        message += (
+
+            f"ðŸ“Š SCORE: {final.get('score')}%\n"
+
+        )
+
+
+        message += (
+
+            f"âœ… CONFIRM: {confirmation.get('score',0)}%\n"
+
+        )
+
+
+        message += (
+
+            f"ðŸ“ˆ TYPE: {item.get('market_type')}\n"
+
+        )
+
+
+        message += (
+
+            f"ðŸ’¡ {final.get('reason',[])}\n\n"
+
+        )
+
+
+
+
+    return message
+# ============================================================
+# RUN ENGINE
+# ============================================================
+
+
+def run():
+
+
+    print()
+
+    print(
+        "ðŸ”¥ MEMEHUNTER AI V6.2"
+    )
+
+    print(
+        "=" * 60
+    )
+
+
+
+    candidates = scan_market()
+
+
+
+    print()
+
+    print(
+        "Analyzing:",
+        len(candidates),
+        "symbols"
+    )
+
+
+
+    results = []
+
+
+
+    with ThreadPoolExecutor(
+        max_workers=MAX_WORKERS
+    ) as executor:
+
+
+        futures = [
+
+            executor.submit(
+                analyze_coin,
+                item
+            )
+
+            for item in candidates
+
+        ]
+
+
+        for future in as_completed(futures):
+
+
+            data = future.result()
+
+
+            if data:
+
+                results.append(data)
+
+
+
+
+    final_results = []
+
+
+
+    for item in results:
+
+
+        signal = final_signal(item)
+
+
+
+        if signal["signal"] != "NO TRADE":
+
+
+            item["final"] = signal
+
+
+            final_results.append(item)
+
+
+
+
+    print()
+
+    print(
+        "BEFORE FILTER:",
+        len(final_results)
+    )
+
+
+
+    final_results = filter_signals(
+        final_results
+    )
+
+
+
+    print()
+
+    print(
+        "ðŸ”¥ MEMEHUNTER AI V6.2 SNIPER RADAR"
+    )
+
+    print(
+        "=" * 60
+    )
+
+
+
+    if not final_results:
+
+
+        print(
+            "NO HIGH QUALITY SIGNAL"
+        )
+
+        return []
+
+
+
+
+    for item in final_results[:10]:
+
+
+        final = item.get(
+            "final",
+            {}
+        )
+
+
+        confirmation = item.get(
+            "confirmation",
+            {}
+        )
+
+
+        print()
+
+        print(
+            item["symbol"]
+        )
+
+
+        print(
+            "SIDE:",
+            final.get("signal")
+        )
+
+
+        print(
+            "PROBABILITY:",
+            final.get("score"),
+            "%"
+        )
+
+
+        print(
+            "QUALITY:",
+            final.get("quality")
+        )
+
+
+        print(
+            "CONFIRMATION:",
+            confirmation.get(
+                "score",
+                0
+            ),
+            "%"
+        )
+
+
+        print(
+            "REASONS:",
+            final.get(
+                "reason",
+                []
+            )
+        )
+
+
+        plan = create_trade_plan(
+            final.get("signal")
+        )
+
+
+        if plan:
+
+
+            print(
+                "ENTRY:",
+                plan.get("entry")
+            )
+
+
+            print(
+                "SL:",
+                plan.get("stop_loss")
+            )
+
+
+            print(
+                "TP1:",
+                plan.get("take_profit_1")
+            )
+
+
+            print(
+                "TP2:",
+                plan.get("take_profit_2")
+            )
+
+
+        print(
+            "-" * 50
+        )
+
+
+
+    # ========================================================
+    # SAVE HISTORY
+    # ========================================================
+
+
+    for item in final_results:
+
+
+        try:
+
+            save_history(item)
+
+
+        except Exception as e:
+
+
+            print(
+                "HISTORY ERROR:",
+                e
+            )
+
+
+
+    # ========================================================
+    # TELEGRAM
+    # ========================================================
+
+
+    try:
+
+
+        telegram_text = create_message(
+            final_results
+        )
+
+
+        send_telegram(
+            telegram_text
+        )
+
+
+
+    except Exception as e:
+
+
+        print(
+            "TELEGRAM ERROR:",
+            e
+        )
+
+
+
+    print()
+
+    print(
+        "âœ… SCAN FINISHED"
+    )
+
+
+    return final_results
+
+
+
+
+    # ============================================================
+# FORMAT TELEGRAM MESSAGE
+# ============================================================
+
+
+def create_message(results):
+
+
+    message = ""
+
+    message += "ðŸ”¥ MEMEHUNTER AI V6.2\n"
+    message += "====================\n\n"
+
+
+    for item in results[:10]:
+
+
+        final = item.get(
+            "final",
+            {}
+        )
+
+
+        confirmation = item.get(
+            "confirmation",
+            {}
+        )
+
+
+        message += (
+            f"ðŸª™ {item.get('symbol')}\n"
+        )
+
+
+        message += (
+            f"ðŸ“Œ SIDE: {final.get('signal')}\n"
+        )
+
+
+        message += (
+            f"ðŸ“Š SCORE: {final.get('score')}%\n"
+        )
+
+
+        message += (
+            f"âœ… CONFIRM: {confirmation.get('score',0)}%\n"
+        )
+
+
+        message += (
+            f"â­ QUALITY: {final.get('quality')}\n"
+        )
+
+
+        message += (
+            f"ðŸ“ˆ TYPE: {item.get('market_type')}\n"
+        )
+
+
+        message += (
+            f"ðŸ’¡ REASON: {final.get('reason',[])}\n\n"
+        )
+
+
+        message += (
+            "--------------------\n"
+        )
+
+
+    return message
+
+
+
+
+# ============================================================
+# START
+# ============================================================
+
+
+if __name__ == "__main__":
+
+
+    run()
+============================================================
+FILE: main_v6_backup.py
+SIZE: 8511 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER AI V6
+# BINANCE FUTURES SNIPER ENGINE
+# AI SCORE + CONFIRMATION FUSION
+# ============================================================
+
+
+from concurrent.futures import (
+    ThreadPoolExecutor,
+    as_completed
+)
+
+
+from config import (
+    MAX_WORKERS,
+    TIMEFRAMES
+)
+
+
+from scanner import scan_market
+
+
+from api.market import get_klines
+
+
+from api.funding import get_funding_rate
+
+
+from api.open_interest import (
+    get_open_interest,
+    get_oi_change
+)
+
+
+from indicators import analyze_indicators
+
+
+from strategy import analyze_symbol
+
+
+from risk import (
+    final_signal,
+    create_trade_plan
+)
+
+
+from filter import filter_signals
+
+
+from whale import analyze_whale_pressure
+
+
+from exhaustion import detect_pump_exhaustion
+
+
+from liquidation import detect_liquidation_pressure
+
+
+from direction import detect_direction
+
+
+from confirmation import confirm_reversal
+
+
+from ai_score import (
+    calculate_ai_score,
+    get_ai_status
+)
+
+
+
+print()
+
+print("ðŸ”¥ MEMEHUNTER AI V6")
+
+print("=" * 60)
+# ============================================================
+# ANALYZE COIN
+# ============================================================
+
+
+def analyze_coin(candidate):
+
+
+    try:
+
+
+        symbol = candidate["symbol"]
+
+
+
+        df = get_klines(
+
+            symbol,
+
+            interval=TIMEFRAMES["fast"],
+
+            limit=100
+
+        )
+
+
+
+        if df is None:
+
+            return None
+
+
+
+        indicators = analyze_indicators(df)
+
+
+
+        funding = get_funding_rate(symbol)
+
+
+
+        oi = get_open_interest(symbol)
+
+
+
+        oi_change = get_oi_change(symbol)
+
+
+
+        whale = analyze_whale_pressure(df)
+
+
+
+        exhaustion = detect_pump_exhaustion(df)
+
+
+
+        liquidation = detect_liquidation_pressure(df)
+
+
+
+        direction = detect_direction(candidate)
+
+
+
+        market_data = {
+
+
+            "funding": funding,
+
+
+            "open_interest": oi,
+
+
+            "oi_change": oi_change,
+
+
+            "df": df,
+
+
+            "whale": whale,
+
+
+            "exhaustion": exhaustion,
+
+
+            "liquidation": liquidation,
+
+
+            "direction": direction,
+
+
+            "market_type": candidate["type"],
+
+
+            "change": candidate["change"]
+
+        }
+
+
+
+        result = analyze_symbol(
+
+            symbol,
+
+            indicators,
+
+            market_data,
+
+            df
+
+        )
+
+
+
+        if result is None:
+
+            return None
+
+
+
+        result["market_type"] = candidate["type"]
+
+
+        result["change"] = candidate["change"]
+
+
+        result["direction"] = direction
+
+
+
+        # ============================================
+        # REVERSAL CONFIRMATION
+        # ============================================
+
+
+        confirmation = confirm_reversal(
+
+            df,
+
+            result["signal"]
+
+        )
+
+
+
+        result["confirmation"] = confirmation
+
+
+
+        return result
+
+
+
+
+    except Exception as e:
+
+
+        print(
+
+            "ERROR:",
+
+            candidate.get("symbol"),
+
+            e
+
+        )
+
+
+        return None
+    # ============================================================
+# RUN ENGINE
+# ============================================================
+
+
+def run():
+
+
+    print()
+
+    print(
+        "ðŸ”¥ MEMEHUNTER AI V6"
+    )
+
+
+    print(
+        "=" * 60
+    )
+
+
+
+    candidates = scan_market()
+
+
+
+    print()
+
+    print(
+        "Analyzing:",
+        len(candidates),
+        "symbols"
+    )
+
+
+
+    results = []
+
+
+
+    with ThreadPoolExecutor(
+
+        max_workers=MAX_WORKERS
+
+    ) as executor:
+
+
+
+        tasks = [
+
+
+            executor.submit(
+
+                analyze_coin,
+
+                item
+
+            )
+
+            for item in candidates
+
+        ]
+
+
+
+        for task in as_completed(tasks):
+
+
+            data = task.result()
+
+
+            if data:
+
+
+                results.append(data)
+
+
+
+
+
+    final_results = []
+
+
+
+    for item in results:
+
+
+
+        signal = final_signal(item)
+
+
+
+        if signal["signal"] != "NO TRADE":
+
+
+
+            item["final"] = signal
+
+
+            confirmation = item.get(
+
+                "confirmation",
+
+                {}
+
+            )
+
+
+
+            ai_score = calculate_ai_score(
+
+                signal["score"],
+
+                confirmation.get(
+
+                    "score",
+
+                    0
+
+                )
+
+            )
+
+
+
+            signal["ai_score"] = ai_score
+
+
+            signal["ai_status"] = get_ai_status(
+
+                ai_score
+
+            )
+
+
+
+            final_results.append(item)
+
+
+
+
+
+
+    print("BEFORE FILTER:", len(final_results))
+    final_results = filter_signals(
+
+        final_results
+
+    )
+
+
+
+
+
+
+
+    print()
+
+    print(
+
+        "ðŸ”¥ MEMEHUNTER AI V6 SNIPER RADAR"
+
+    )
+
+
+    print(
+
+        "=" * 60
+
+    )
+
+
+
+
+
+
+
+    if not final_results:
+
+
+        print(
+
+            "NO HIGH QUALITY SIGNAL"
+
+        )
+
+
+        return
+
+
+
+
+
+
+
+    for item in final_results[:10]:
+
+
+        final = item["final"]
+
+
+
+        confirmation = item.get(
+
+            "confirmation",
+
+            {}
+
+        )
+
+
+
+        print()
+
+
+        print(
+
+            item["symbol"]
+
+        )
+
+
+
+        print(
+
+            "MARKET TYPE:",
+
+            item.get(
+
+                "market_type",
+
+                ""
+
+            ),
+
+            item.get(
+
+                "change",
+
+                0
+
+            ),
+
+            "%"
+
+        )
+
+
+
+        print(
+
+            "SIDE:",
+
+            final["signal"]
+
+        )
+
+
+
+        print(
+
+            "PROBABILITY:",
+
+            final["score"],
+
+            "%"
+
+        )
+
+
+
+        print(
+
+            "CONFIRMATION:",
+
+            confirmation.get(
+
+                "score",
+
+                0
+
+            ),
+
+            "%"
+
+        )
+
+
+
+        print(
+
+            "AI FINAL SCORE:",
+
+            final.get(
+
+                "ai_score",
+
+                0
+
+            ),
+
+            "%"
+
+        )
+
+
+
+        print(
+
+            "AI STATUS:",
+
+            final.get(
+
+                "ai_status",
+
+                ""
+
+            )
+
+        )
+
+
+
+        print(
+
+            "REASONS:",
+
+            final.get(
+
+                "reason",
+
+                []
+
+            )
+
+        )
+
+
+
+        print(
+
+            "CONFIRM REASONS:",
+
+            confirmation.get(
+
+                "reasons",
+
+                []
+
+            )
+
+        )
+
+
+
+        plan = create_trade_plan(
+
+            final["signal"]
+
+        )
+
+
+
+        if plan:
+
+
+            print(
+
+                "ENTRY:",
+
+                plan["entry"]
+
+            )
+
+
+            print(
+
+                "SL:",
+
+                plan["stop_loss"]
+
+            )
+
+
+            print(
+
+                "TP1:",
+
+                plan["take_profit_1"]
+
+            )
+
+
+            print(
+
+                "TP2:",
+
+                plan["take_profit_2"]
+
+            )
+
+
+
+        print(
+
+            "-" * 50
+
+        )
+if __name__ == "__main__":
+    run()
+    # ============================================================
+# AI SCORING ENGINE
+# ============================================================
+
+
+def calculate_ai_score(
+    probability,
+    confirmation
+):
+
+
+    score = (
+
+        probability * 0.6
+
+        +
+
+        confirmation * 0.4
+
+    )
+
+
+    if score > 100:
+
+        score = 100
+
+
+
+    return int(score)
+
+
+
+
+def get_ai_status(score):
+
+
+    if score >= 90:
+
+        return "ðŸ”¥ ULTRA SNIPER"
+
+
+
+    elif score >= 80:
+
+        return "ðŸ”¥ SNIPER"
+
+
+
+    elif score >= 70:
+
+        return "âš¡ HIGH QUALITY"
+
+
+
+    elif score >= 60:
+
+        return "WATCHLIST"
+
+
+
+    else:
+
+        return "LOW QUALITY"
+
+
+
+
+
+# ============================================================
+# START
+# ============================================================
+
+
+if __name__ == "__main__":
+
+
+    run()
+============================================================
+FILE: main_v75 final backupp.py
+SIZE: 18404 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V8.9 FINAL
+# TOP MOVERS AUTO SCANNER
+#
+# EXE SAFE VERSION
+# AUTO BACKTEST FIXED
+# ============================================================
+
+
+import os
+import sys
+import time
+import traceback
+
+
+from datetime import datetime
+
+
+from concurrent.futures import (
+    ThreadPoolExecutor,
+    as_completed
+)
+
+
+
+print("\n" + "=" * 60)
+print("MEMEHUNTER V8.9 FINAL")
+print("TOP MOVERS AUTO SCANNER")
+print("=" * 60)
+
+
+
+# ============================================================
+# CONFIG
+# ============================================================
+
+
+from config import MAX_WORKERS
+
+
+
+# ============================================================
+# API
+# ============================================================
+
+
+from api.top_movers import get_candidates
+
+from api.excel_logger import save_signal
+
+
+
+# ============================================================
+# ENGINE
+# ============================================================
+
+
+from scanners_v75.v8_engine import process_v8_symbol
+
+
+
+# ============================================================
+# TELEGRAM
+# ============================================================
+
+
+from telegram_bot import send_telegram
+
+
+
+# ============================================================
+# BACKTEST IMPORT FIX
+# ============================================================
+
+try:
+
+    from core.backtest_engine import run_backtest
+
+    from core.backtest_report import build_report
+
+    BACKTEST_AVAILABLE = True
+
+
+except Exception as e:
+
+    print(
+        "BACKTEST IMPORT ERROR:",
+        e
+    )
+
+    BACKTEST_AVAILABLE = False
+
+
+
+
+# ============================================================
+# SETTINGS
+# ============================================================
+
+
+SCAN_INTERVAL = 30 * 60
+
+
+BACKTEST_INTERVAL = 12 * 60 * 60
+
+
+EARLY_MIN_SCORE = 70
+
+
+
+last_backtest_time = 0
+
+
+
+
+
+# ============================================================
+# PROJECT ROOT
+# ============================================================
+
+
+def get_project_root():
+
+
+    if getattr(
+        sys,
+        "frozen",
+        False
+    ):
+
+
+        exe_dir = os.path.dirname(
+            sys.executable
+        )
+
+
+        if os.path.exists(
+            os.path.join(
+                exe_dir,
+                "core"
+            )
+        ):
+
+            return exe_dir
+
+
+
+        parent_dir = os.path.dirname(
+            exe_dir
+        )
+
+
+        if os.path.exists(
+            os.path.join(
+                parent_dir,
+                "core"
+            )
+        ):
+
+            return parent_dir
+
+
+
+        return exe_dir
+
+
+
+    return os.path.dirname(
+        os.path.abspath(__file__)
+    )
+
+
+
+
+
+# ============================================================
+# AUTO BACKTEST + REPORT FIXED
+# ============================================================
+
+
+def run_auto_analytics():
+
+
+    global last_backtest_time
+
+
+
+    now = time.time()
+
+
+
+    if now - last_backtest_time < BACKTEST_INTERVAL:
+
+        return
+
+
+
+
+    print("\n")
+
+    print("=" * 60)
+
+    print(
+        "AUTO BACKTEST + REPORT"
+    )
+
+    print("=" * 60)
+
+
+
+
+
+    try:
+
+
+        if not BACKTEST_AVAILABLE:
+
+
+            print(
+                "BACKTEST MODULE NOT AVAILABLE"
+            )
+
+
+            return
+
+
+
+
+
+        print(
+            "STEP 1: BACKTEST ENGINE"
+        )
+
+
+
+        result = run_backtest()
+
+
+
+        print(
+            "BACKTEST COMPLETE"
+        )
+
+
+
+
+
+        print(
+            "STEP 2: REPORT ENGINE"
+        )
+
+
+
+        report = build_report()
+
+
+
+        print(
+            "REPORT COMPLETE"
+        )
+
+
+
+        last_backtest_time = now
+
+
+
+
+
+    except Exception as e:
+
+
+        print(
+            "AUTO ANALYTICS ERROR:",
+            e
+        )
+
+
+        traceback.print_exc()# ============================================================
+# SIGNAL VALIDATION V8.9
+# ============================================================
+
+
+def valid_signal(trade):
+
+
+    if not trade:
+
+        return False
+
+
+
+
+    direction = trade.get(
+
+        "direction",
+
+        "WATCH"
+
+    )
+
+
+
+
+    if direction not in (
+
+        "LONG",
+
+        "SHORT"
+
+    ):
+
+        return False
+
+
+
+
+
+
+    early_signal = trade.get(
+
+        "early_signal",
+
+        {}
+
+    )
+
+
+
+
+
+    if isinstance(
+
+        early_signal,
+
+        dict
+
+    ):
+
+
+
+        if early_signal.get(
+
+            "signal",
+
+            False
+
+        ):
+
+
+
+            early_score = float(
+
+                early_signal.get(
+
+                    "early_score",
+
+                    0
+
+                )
+
+                or 0
+
+            )
+
+
+
+
+            if early_score >= EARLY_MIN_SCORE:
+
+                return True
+
+
+
+
+
+
+    try:
+
+
+        confidence = float(
+
+            trade.get(
+
+                "direction_confidence",
+
+                trade.get(
+
+                    "confidence",
+
+                    0
+
+                )
+
+            )
+
+            or 0
+
+        )
+
+
+    except:
+
+
+        confidence = 0
+
+
+
+
+
+
+    try:
+
+
+        hunter_score = float(
+
+            trade.get(
+
+                "hunter_score",
+
+                trade.get(
+
+                    "score",
+
+                    0
+
+                )
+
+            )
+
+            or 0
+
+        )
+
+
+    except:
+
+
+        hunter_score = 0
+
+
+
+
+
+    level = trade.get(
+
+        "signal_level",
+
+        trade.get(
+
+            "level",
+
+            ""
+
+        )
+
+    )
+
+
+
+
+
+
+    if hunter_score >= 75 and confidence >= 70:
+
+        return True
+
+
+
+
+    if hunter_score >= 65 and confidence >= 80:
+
+        return True
+
+
+
+
+
+    if level == "ELITE" and confidence >= 75:
+
+        return True
+
+
+
+
+
+    return False
+
+
+
+
+
+
+
+# ============================================================
+# TELEGRAM FORMAT
+# ============================================================
+
+
+def build_telegram_message(signal):
+
+
+    reasons = signal.get(
+
+        "reasons",
+
+        []
+
+    )
+
+
+
+
+    early = signal.get(
+
+        "early_signal",
+
+        {}
+
+    )
+
+
+
+    early_text = ""
+
+
+
+
+    if isinstance(
+
+        early,
+
+        dict
+
+    ):
+
+
+
+        if early.get(
+
+            "signal",
+
+            False
+
+        ):
+
+
+
+            early_text = f"""
+
+<b>âš¡ EARLY SIGNAL</b>
+
+Type:
+{early.get('signal_type','EARLY')}
+
+Early Score:
+{early.get('early_score',0)}
+
+"""
+
+
+
+
+
+    return f"""
+
+ðŸš€ <b>MemeHunter V8.9 FINAL Signal</b>
+
+
+{early_text}
+
+
+<b>Symbol:</b>
+{signal.get('symbol','')}
+
+
+<b>Direction:</b>
+{signal.get('direction','')}
+
+
+<b>Quality:</b>
+{signal.get('signal_quality','')}
+
+
+<b>Level:</b>
+{signal.get('level','')}
+
+
+<b>Score:</b>
+{signal.get('score',0)}
+
+
+<b>Confidence:</b>
+{signal.get('confidence',0)}
+
+
+<b>Entry:</b>
+{signal.get('entry_zone','N/A')}
+
+
+<b>Stop Loss:</b>
+{signal.get('stop_loss','N/A')}
+
+
+<b>TP1:</b>
+{signal.get('tp1','N/A')}
+
+
+<b>TP2:</b>
+{signal.get('tp2','N/A')}
+
+
+<b>Reasons:</b>
+
+{', '.join(reasons)}
+
+
+<i>{signal.get('time','')}</i>
+
+"""
+
+
+
+
+
+
+# ============================================================
+# ANALYZE SYMBOL
+# ============================================================
+
+
+def analyze_symbol(symbol):
+
+
+    start = time.time()
+
+
+
+    try:
+
+
+        print(
+            "\nAnalyzing",
+            symbol
+        )
+
+
+
+
+        result = process_v8_symbol(
+
+            symbol
+
+        )
+
+
+
+
+        if not result:
+
+            return None
+
+
+
+
+
+        trade = result.get(
+
+            "trade",
+
+            {}
+
+        )
+
+
+
+
+        if not trade:
+
+            return None
+
+
+
+
+
+
+        if not valid_signal(trade):
+
+
+            print(
+
+                symbol,
+
+                "FILTERED",
+
+                "H:",
+
+                trade.get(
+
+                    "hunter_score",
+
+                    0
+
+                ),
+
+                "C:",
+
+                trade.get(
+
+                    "confidence",
+
+                    0
+
+                )
+
+            )
+
+
+            return None
+
+
+
+
+
+        hunter_data = result.get(
+
+            "hunter_score",
+
+            {}
+
+        )
+
+
+
+
+
+        if not isinstance(
+
+            hunter_data,
+
+            dict
+
+        ):
+
+            hunter_data = {}
+
+
+
+
+
+        score = trade.get(
+
+            "hunter_score",
+
+            hunter_data.get(
+
+                "total_score",
+
+                0
+
+            )
+
+        )
+
+
+
+
+        try:
+
+            score = float(score)
+
+        except:
+
+            score = 0
+
+
+
+
+
+        confidence = trade.get(
+
+            "direction_confidence",
+
+            trade.get(
+
+                "confidence",
+
+                0
+
+            )
+
+        )
+
+
+
+
+        try:
+
+            confidence = float(confidence)
+
+
+        except:
+
+            confidence = 0# ============================================================
+# CONTINUE ANALYZE SYMBOL
+# ============================================================
+
+
+        signal = {
+
+
+            "time":
+
+                datetime.now().strftime(
+
+                    "%Y-%m-%d %H:%M:%S"
+
+                ),
+
+
+
+            "symbol":
+
+                symbol,
+
+
+
+            "direction":
+
+                trade.get(
+
+                    "direction",
+
+                    "UNKNOWN"
+
+                ),
+
+
+
+            "signal_quality":
+
+                trade.get(
+
+                    "signal_quality",
+
+                    "D"
+
+                ),
+
+
+
+            "level":
+
+                trade.get(
+
+                    "signal_level",
+
+                    trade.get(
+
+                        "level",
+
+                        ""
+
+                    )
+
+                ),
+
+
+
+            "score":
+
+                round(
+
+                    score,
+
+                    2
+
+                ),
+
+
+
+            "confidence":
+
+                round(
+
+                    confidence,
+
+                    2
+
+                ),
+
+
+
+            "market_score":
+
+                hunter_data.get(
+
+                    "market_structure",
+
+                    {}
+
+                ).get(
+
+                    "score",
+
+                    0
+
+                ),
+
+
+
+            "derivatives_score":
+
+                hunter_data.get(
+
+                    "derivatives",
+
+                    {}
+
+                ).get(
+
+                    "score",
+
+                    0
+
+                ),
+
+
+
+            "exhaustion_score":
+
+                hunter_data.get(
+
+                    "exhaustion",
+
+                    {}
+
+                ).get(
+
+                    "score",
+
+                    0
+
+                ),
+
+
+
+            "entry_zone":
+
+                trade.get(
+
+                    "entry_zone",
+
+                    "N/A"
+
+                ),
+
+
+
+            "stop_loss":
+
+                trade.get(
+
+                    "stop_loss",
+
+                    "N/A"
+
+                ),
+
+
+
+            "tp1":
+
+                trade.get(
+
+                    "tp1",
+
+                    "N/A"
+
+                ),
+
+
+
+            "tp2":
+
+                trade.get(
+
+                    "tp2",
+
+                    "N/A"
+
+                ),
+
+
+
+            "reasons":
+
+                trade.get(
+
+                    "reasons",
+
+                    []
+
+                ),
+
+
+
+            "early_signal":
+
+                trade.get(
+
+                    "early_signal",
+
+                    {}
+
+                )
+
+        }
+
+
+
+
+
+        elapsed = round(
+
+            time.time() - start,
+
+            2
+
+        )
+
+
+
+
+        print(
+
+            symbol,
+
+            "|",
+
+            signal["direction"],
+
+            "|",
+
+            signal["level"],
+
+            "| SCORE:",
+
+            signal["score"],
+
+            "| C:",
+
+            signal["confidence"],
+
+            "|",
+
+            elapsed,
+
+            "s"
+
+        )
+
+
+
+
+        return signal
+
+
+
+
+
+
+    except Exception as e:
+
+
+        print(
+
+            "ERROR",
+
+            symbol,
+
+            e
+
+        )
+
+
+        traceback.print_exc()
+
+
+
+        return None
+
+
+
+
+
+
+
+# ============================================================
+# RUN SCAN
+# ============================================================
+
+
+def run_scan():
+
+
+
+    print("\n")
+
+    print("=" * 60)
+
+
+    print(
+
+        "NEW SCAN",
+
+        datetime.now()
+
+    )
+
+
+    print("=" * 60)
+
+
+
+
+
+    try:
+
+
+
+        candidates = get_candidates()
+
+
+
+
+        if not candidates:
+
+
+            print(
+
+                "NO CANDIDATES"
+
+            )
+
+
+            return
+
+
+
+
+
+        symbols = [
+
+
+
+            item.get(
+
+                "symbol"
+
+            )
+
+            if isinstance(
+
+                item,
+
+                dict
+
+            )
+
+            else item
+
+
+
+            for item in candidates
+
+
+
+        ]
+
+
+
+
+
+        print(
+
+            "TOTAL CANDIDATES:",
+
+            len(symbols)
+
+        )
+
+
+
+
+
+        signals = []
+
+
+
+
+
+        with ThreadPoolExecutor(
+
+            max_workers=MAX_WORKERS
+
+        ) as executor:
+
+
+
+            futures = {
+
+
+
+                executor.submit(
+
+                    analyze_symbol,
+
+                    symbol
+
+                ):
+
+                symbol
+
+
+
+                for symbol in symbols
+
+
+
+            }
+
+
+
+
+
+            for future in as_completed(futures):
+
+
+                symbol = futures[future]
+
+
+
+                try:
+
+
+                    result = future.result()
+
+
+
+                    if result:
+
+
+                        signals.append(
+
+                            result
+
+                        )
+
+
+
+                except Exception as e:
+
+
+
+                    print(
+
+                        "THREAD ERROR",
+
+                        symbol,
+
+                        e
+
+                    )
+
+
+
+
+
+
+
+
+        print("\n")
+
+        print("=" * 60)
+
+        print(
+
+            "FINAL SIGNALS"
+
+        )
+
+        print("=" * 60)
+
+
+
+
+
+        if not signals:
+
+
+            print(
+
+                "NO VALID SIGNALS"
+
+            )
+
+
+            return
+
+
+
+
+
+
+        signals.sort(
+
+
+            key=lambda x:
+
+
+            float(
+
+                x.get(
+
+                    "score",
+
+                    0
+
+                )
+
+                or 0
+
+            ),
+
+
+            reverse=True
+
+
+
+        )
+
+
+
+
+
+
+
+        for signal in signals:
+
+
+
+            print("\n")
+
+            print(signal)
+
+
+
+
+
+
+            try:
+
+
+
+                save_signal(
+
+                    signal
+
+                )
+
+
+
+                print(
+
+                    "EXCEL SAVED"
+
+                )
+
+
+
+            except Exception as e:
+
+
+
+                print(
+
+                    "EXCEL ERROR:",
+
+                    e
+
+                )
+
+
+
+
+
+
+            try:
+
+
+
+                message = build_telegram_message(
+
+                    signal
+
+                )
+
+
+
+                send_telegram(
+
+                    message
+
+                )
+
+
+
+                print(
+
+                    "TELEGRAM SENT"
+
+                )
+
+
+
+            except Exception as e:
+
+
+
+                print(
+
+                    "TELEGRAM ERROR:",
+
+                    e
+
+                )
+
+
+
+
+
+
+    except Exception as e:
+
+
+
+        print(
+
+            "SCAN ERROR:",
+
+            e
+
+        )
+
+
+        traceback.print_exc()
+
+
+
+
+
+
+
+
+# ============================================================
+# MAIN LOOP
+# ============================================================
+
+
+def main():
+
+
+
+    print(
+
+        "TOP MOVERS MODE ACTIVE"
+
+    )
+
+
+
+    print(
+
+        "AUTO LOOP EVERY 30 MINUTES"
+
+    )
+
+
+
+    print(
+
+        "AUTO BACKTEST EVERY 12 HOURS"
+
+    )
+
+
+
+
+
+
+
+    while True:
+
+
+
+        try:
+
+
+
+            run_auto_analytics()
+
+
+            run_scan()
+
+
+
+
+
+        except KeyboardInterrupt:
+
+
+
+            print()
+
+            print(
+
+                "SCANNER STOPPED BY USER"
+
+            )
+
+
+            break
+
+
+
+
+
+        except Exception as e:
+
+
+
+            print(
+
+                "MAIN LOOP ERROR",
+
+                e
+
+            )
+
+
+            traceback.print_exc()
+
+
+
+
+
+
+        print()
+
+
+        print(
+
+            "WAITING FOR NEXT SCAN"
+
+        )
+
+
+        print(
+
+            "NEXT SCAN IN 30 MINUTES"
+
+        )
+
+
+
+
+
+
+        try:
+
+
+
+            time.sleep(
+
+                SCAN_INTERVAL
+
+            )
+
+
+
+        except KeyboardInterrupt:
+
+
+
+            print()
+
+            print(
+
+                "EXIT REQUEST RECEIVED"
+
+            )
+
+
+            break
+
+
+
+
+
+
+
+# ============================================================
+# START
+# ============================================================
+
+
+if __name__ == "__main__":
+
+
+    try:
+
+
+        main()
+
+
+
+    except KeyboardInterrupt:
+
+
+
+        print()
+
+        print(
+
+            "MEMEHUNTER CLOSED"
+
+        )
+
+
+
+
+    except Exception as e:
+
+
+
+        print(
+
+            "FATAL ERROR:",
+
+            e
+
+        )
+
+
+        traceback.print_exc()
+
+
+
+# ============================================================
+# END MEMEHUNTER V8.9 FINAL
+# ============================================================
+============================================================
+FILE: main_v75 lastet backup.py
+SIZE: 17637 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V8.9
+# TOP MOVERS AUTO SCANNER
+#
+# Binance Futures
+# TOP 50 GAINERS + TOP 50 LOSERS
+#
+# Reversal Hunter + EARLY SIGNAL MODE
+#
+# ============================================================
+
+
+import time
+import traceback
+
+
+from datetime import datetime
+
+
+from concurrent.futures import (
+    ThreadPoolExecutor,
+    as_completed
+)
+
+
+
+print("\n" + "=" * 60)
+print("MEMEHUNTER V8.9")
+print("TOP MOVERS AUTO SCANNER")
+print("=" * 60)
+
+
+
+# ============================================================
+# CONFIG
+# ============================================================
+
+
+from config import MAX_WORKERS
+
+
+
+# ============================================================
+# API
+# ============================================================
+
+
+from api.top_movers import get_candidates
+
+
+
+# ============================================================
+# ENGINE
+# ============================================================
+
+
+from scanners_v75.v8_engine import process_v8_symbol
+
+
+
+# ============================================================
+# TELEGRAM
+# ============================================================
+
+
+from telegram_bot import send_telegram
+
+
+
+# ============================================================
+# EXCEL
+# ============================================================
+
+
+from api.excel_logger import save_signal
+
+
+
+
+# ============================================================
+# SETTINGS
+# ============================================================
+
+
+SCAN_INTERVAL = 30 * 60
+
+
+
+# Early Signal Minimum Score
+
+EARLY_MIN_SCORE = 70
+
+
+
+# ============================================================
+# SIGNAL VALIDATION V8.9
+#
+# Normal + Early Signal
+# ============================================================
+
+
+def valid_signal(trade):
+
+
+    if not trade:
+
+        return False
+
+
+
+    direction = trade.get(
+
+        "direction",
+
+        "WATCH"
+
+    )
+
+
+
+    if direction not in (
+
+        "LONG",
+
+        "SHORT"
+
+    ):
+
+        return False
+
+
+
+
+
+    # ========================================================
+    # EARLY SIGNAL CHECK
+    # ========================================================
+
+
+    early_signal = trade.get(
+
+        "early_signal",
+
+        {}
+
+    )
+
+
+
+    if isinstance(
+
+        early_signal,
+
+        dict
+
+    ):
+
+
+        if early_signal.get(
+
+            "signal",
+
+            False
+
+        ):
+
+
+
+            e

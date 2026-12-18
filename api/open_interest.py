@@ -1,185 +1,162 @@
 # ============================================================
-# MEMEHUNTER AI V2
-# REAL OPEN INTEREST ENGINE
+# MEMEHUNTER V7.5
+# Open Interest API Engine
+# Connection Layer V2
+#
+# FIXED: Better error handling and logging
 # ============================================================
 
-import requests
-import json
-import os
-import time
-
-from config import BINANCE_FUTURES_URL
+from api.binance_client import get
 
 
-HISTORY_FILE = "data/oi_history.json"
+# ============================================================
+# Current Open Interest
+# ============================================================
 
-
-
-def load_history():
-
-    if not os.path.exists(HISTORY_FILE):
-
-        return {}
-
+def get_current_oi(symbol):
 
     try:
 
-        with open(
-            HISTORY_FILE,
-            "r"
-        ) as f:
-
-            return json.load(f)
-
-
-    except:
-
-        return {}
-
-
-
-
-
-def save_history(data):
-
-
-    with open(
-        HISTORY_FILE,
-        "w"
-    ) as f:
-
-
-        json.dump(
-            data,
-            f,
-            indent=4
+        data = get(
+            "/fapi/v1/openInterest",
+            params={
+                "symbol": symbol
+            },
+            timeout=10
         )
 
+        return float(
+            data.get(
+                "openInterest",
+                0
+            )
+        )
+
+    except Exception as e:
+
+        print(
+            "OI REQUEST ERROR:",
+            symbol,
+            e
+        )
+
+        return 0.0
 
 
+# ============================================================
+# Historical Open Interest
+# ============================================================
 
+def get_oi_history(symbol):
+
+    try:
+
+        data = get(
+            "/futures/data/openInterestHist",
+            params={
+                "symbol": symbol,
+                "period": "5m",
+                "limit": 10
+            },
+            timeout=10
+        )
+
+        if isinstance(data, list):
+            return data
+
+        return []
+
+    except Exception as e:
+
+        print(
+            "OI HISTORY ERROR:",
+            symbol,
+            e
+        )
+
+        return []
+
+
+# ============================================================
+# OI Change
+# ============================================================
+
+def calculate_oi_change(history):
+
+    if len(history) < 2:
+        return 0.0
+
+    try:
+
+        first = float(
+            history[0].get(
+                "sumOpenInterest",
+                0
+            )
+        )
+
+        last = float(
+            history[-1].get(
+                "sumOpenInterest",
+                0
+            )
+        )
+
+        if first == 0:
+            return 0.0
+
+        return round(
+            ((last - first) / first) * 100,
+            3
+        )
+
+    except Exception as e:
+
+        print(
+            "OI CHANGE ERROR:",
+            e
+        )
+
+        return 0.0
+
+
+# ============================================================
+# MAIN
+# ============================================================
 
 def get_open_interest(symbol):
 
+    try:
 
-    url = f"{BINANCE_FUTURES_URL}/fapi/v1/openInterest"
+        current_oi = get_current_oi(symbol)
+        history = get_oi_history(symbol)
 
-
-    params = {
-
-        "symbol": symbol
-
-    }
-
-
-
-    for attempt in range(3):
-
-
-        try:
-
-
-            response = requests.get(
-
-                url,
-
-                params=params,
-
-                timeout=20
-
+        # Log for debugging
+        if not history:
+            print(
+                "OI HISTORY EMPTY FOR:",
+                symbol
             )
 
+        oi_change = calculate_oi_change(history)
+        oi_momentum = oi_change
 
-            data = response.json()
+        return {
+            "oi": current_oi,
+            "oi_change": oi_change,
+            "oi_momentum": oi_momentum
+        }
 
+    except Exception as e:
 
-            return float(
-                data["openInterest"]
-            )
+        print(
+            "OPEN INTEREST ERROR:",
+            symbol,
+            e
+        )
 
-
-        except:
-
-
-            if attempt < 2:
-
-                time.sleep(2)
-
-
-            else:
-
-                return 0
-
-
-
-
-
-def get_oi_change(symbol):
-
-
-    current_oi = get_open_interest(symbol)
-
-
-
-    if current_oi == 0:
-
-        return 0
-
-
-
-    history = load_history()
-
-
-
-    previous_oi = history.get(
-        symbol,
-        current_oi
-    )
-
-
-
-    change = (
-
-        (current_oi - previous_oi)
-
-        /
-
-        previous_oi
-
-    ) * 100
-
-
-
-    history[symbol] = current_oi
-
-
-    save_history(history)
-
-
-
-    return round(
-        change,
-        2
-    )
-
-
-
-
-
-if __name__ == "__main__":
-
-
-    symbol = "BTCUSDT"
-
-
-    print(
-        "OI:",
-        get_open_interest(symbol)
-    )
-
-
-    print(
-        "OI CHANGE:",
-        get_oi_change(symbol),
-        "%"
-    )
+        return {
+            "oi": 0.0,
+            "oi_change": 0.0,
+            "oi_momentum": 0.0
+        }

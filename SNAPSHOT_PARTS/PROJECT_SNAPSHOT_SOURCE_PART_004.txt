@@ -1,0 +1,5788 @@
+arly_score = float(
+
+                early_signal.get(
+
+                    "early_score",
+
+                    0
+
+                )
+
+                or 0
+
+            )
+
+
+
+            if early_score >= EARLY_MIN_SCORE:
+
+
+                return True
+
+
+
+
+
+
+
+    # ========================================================
+    # NORMAL SIGNAL CHECK
+    # ========================================================
+
+
+
+    try:
+
+
+        confidence = float(
+
+            trade.get(
+
+                "direction_confidence",
+
+                trade.get(
+
+                    "confidence",
+
+                    0
+
+                )
+
+            )
+
+            or 0
+
+        )
+
+
+    except:
+
+
+        confidence = 0
+
+
+
+
+
+    try:
+
+
+        hunter_score = float(
+
+            trade.get(
+
+                "hunter_score",
+
+                0
+
+            )
+
+            or 0
+
+        )
+
+
+    except:
+
+
+        hunter_score = 0
+
+
+
+
+
+
+    signal_level = trade.get(
+
+        "signal_level",
+
+        trade.get(
+
+            "level",
+
+            ""
+
+        )
+
+    )
+
+
+
+
+
+
+    if hunter_score >= 75 and confidence >= 70:
+
+        return True
+
+
+
+    if hunter_score >= 65 and confidence >= 80:
+
+        return True
+
+
+
+
+
+    if (
+
+        signal_level == "ELITE"
+
+        and
+
+        confidence >= 75
+
+    ):
+
+        return True
+
+
+
+
+
+    return False
+
+
+
+
+# ============================================================
+# END PART 1/3
+# ============================================================# ============================================================
+# TELEGRAM FORMAT
+# ============================================================
+
+
+def build_telegram_message(signal):
+
+
+    reasons = signal.get(
+
+        "reasons",
+
+        []
+
+    )
+
+
+
+    early = signal.get(
+
+        "early_signal",
+
+        {}
+
+    )
+
+
+
+    early_text = ""
+
+
+
+    if isinstance(
+
+        early,
+
+        dict
+
+    ):
+
+
+        if early.get(
+
+            "signal",
+
+            False
+
+        ):
+
+
+            early_text = f"""
+
+<b>âš¡ EARLY SIGNAL</b>
+
+Type:
+{early.get('signal_type','EARLY')}
+
+Early Score:
+{early.get('early_score',0)}
+
+"""
+
+
+
+
+
+    return f"""
+
+ðŸš€ <b>MemeHunter V8.9 Signal</b>
+
+
+{early_text}
+
+
+<b>Symbol:</b>
+{signal.get('symbol','')}
+
+
+<b>Direction:</b>
+{signal.get('direction','')}
+
+
+<b>Quality:</b>
+{signal.get('signal_quality','')}
+
+
+<b>Signal Level:</b>
+{signal.get('level','')}
+
+
+<b>Hunter Score:</b>
+{signal.get('score',0)}
+
+
+<b>Confidence:</b>
+{signal.get('confidence',0)}
+
+
+<b>Entry Zone:</b>
+{signal.get('entry_zone','N/A')}
+
+
+<b>Stop Loss:</b>
+{signal.get('stop_loss','N/A')}
+
+
+<b>TP1:</b>
+{signal.get('tp1','N/A')}
+
+
+<b>TP2:</b>
+{signal.get('tp2','N/A')}
+
+
+
+<b>Reasons:</b>
+
+{', '.join(reasons)}
+
+
+
+<i>{signal.get('time','')}</i>
+
+"""
+
+
+
+
+
+# ============================================================
+# ANALYZE SYMBOL
+# ============================================================
+
+
+def analyze_symbol(symbol):
+
+
+    start = time.time()
+
+
+
+    try:
+
+
+        print(
+
+            "\nAnalyzing",
+
+            symbol
+
+        )
+
+
+
+
+
+        result = process_v8_symbol(
+
+            symbol
+
+        )
+
+
+
+
+
+        if not result:
+
+
+            return None
+
+
+
+
+
+
+        trade = result.get(
+
+            "trade",
+
+            {}
+
+        )
+
+
+
+
+
+        if not trade:
+
+
+            return None
+
+
+
+
+
+
+        if not valid_signal(trade):
+
+
+            print(
+
+                symbol,
+
+                "FILTERED",
+
+                trade.get(
+
+                    "signal_quality",
+
+                    "D"
+
+                ),
+
+                "H:",
+
+                trade.get(
+
+                    "hunter_score",
+
+                    0
+
+                ),
+
+                "C:",
+
+                trade.get(
+
+                    "direction_confidence",
+
+                    0
+
+                )
+
+            )
+
+
+            return None
+
+
+
+
+
+
+
+        # ====================================================
+        # HUNTER DATA SAFE EXTRACTION
+        # ====================================================
+
+
+        hunter_data = result.get(
+
+            "hunter_score",
+
+            {}
+
+        )
+
+
+
+        if not isinstance(
+
+            hunter_data,
+
+            dict
+
+        ):
+
+
+            hunter_data = {}
+
+
+
+
+
+
+        decision = result.get(
+
+            "decision",
+
+            {}
+
+        )
+
+
+
+        if not isinstance(
+
+            decision,
+
+            dict
+
+        ):
+
+
+            decision = {}
+
+
+
+
+
+
+
+        # ====================================================
+        # SCORE EXTRACTION
+        # ====================================================
+
+
+        score = trade.get(
+
+            "hunter_score",
+
+            None
+
+        )
+
+
+
+        if score is None:
+
+
+            score = hunter_data.get(
+
+                "total_score",
+
+                0
+
+            )
+
+
+
+
+        try:
+
+
+            score = float(score)
+
+
+        except:
+
+
+            score = 0
+
+
+
+
+
+
+        early_signal = trade.get(
+
+            "early_signal",
+
+            {}
+
+        )
+
+
+
+        if not isinstance(
+
+            early_signal,
+
+            dict
+
+        ):
+
+
+            early_signal = {}
+
+
+
+
+
+
+
+
+        signal = {
+
+
+            "time":
+
+                datetime.now().strftime(
+
+                    "%Y-%m-%d %H:%M:%S"
+
+                ),
+
+
+
+            "symbol":
+
+                symbol,
+
+
+
+
+            "direction":
+
+                trade.get(
+
+                    "direction",
+
+                    decision.get(
+
+                        "direction",
+
+                        "UNKNOWN"
+
+                    )
+
+                ),
+
+
+
+
+            "signal_quality":
+
+                trade.get(
+
+                    "signal_quality",
+
+                    "D"
+
+                ),
+
+
+
+
+            "level":
+
+                trade.get(
+
+                    "signal_level",
+
+                    decision.get(
+
+                        "signal_level",
+
+                        ""
+
+                    )
+
+                ),
+
+
+
+
+            "score":
+
+                round(
+
+                    score,
+
+                    2
+
+                ),
+
+
+
+
+            "confidence":
+
+                round(
+
+                    float(
+
+                        trade.get(
+
+                            "direction_confidence",
+
+                            decision.get(
+
+                                "confidence",
+
+                                0
+
+                            )
+
+                        )
+
+                        or 0
+
+                    ),
+
+                    2
+
+                ),
+
+# ====================================================
+# SCORE BREAKDOWN FOR EXCEL
+# ====================================================
+
+
+"market_score":
+
+    hunter_data.get(
+        "market_structure",
+        {}
+    ).get(
+        "score",
+        0
+    ),
+
+
+
+"derivatives_score":
+
+    hunter_data.get(
+        "derivatives",
+        {}
+    ).get(
+        "score",
+        0
+    ),
+
+
+
+"exhaustion_score":
+
+    hunter_data.get(
+        "exhaustion",
+        {}
+    ).get(
+        "score",
+        0
+    ),
+
+
+            "entry_zone":
+
+                trade.get(
+
+                    "entry_zone",
+
+                    "N/A"
+
+                ),
+
+
+
+
+            "stop_loss":
+
+                trade.get(
+
+                    "stop_loss",
+
+                    "N/A"
+
+                ),
+
+
+
+
+            "tp1":
+
+                trade.get(
+
+                    "tp1",
+
+                    "N/A"
+
+                ),
+
+
+
+
+            "tp2":
+
+                trade.get(
+
+                    "tp2",
+
+                    "N/A"
+
+                ),
+
+
+
+
+            "reasons":
+
+                trade.get(
+
+                    "reasons",
+
+                    []
+
+                ),
+
+
+
+
+            "early_signal":
+
+                early_signal
+
+        }
+
+
+
+
+
+
+
+        elapsed = round(
+
+            time.time()
+
+            -
+
+            start,
+
+            2
+
+        )
+
+
+
+
+
+
+        print(
+
+            symbol,
+
+            "|",
+
+            signal["direction"],
+
+            "|",
+
+            signal["signal_quality"],
+
+            "| H:",
+
+            signal["score"],
+
+            "| C:",
+
+            signal["confidence"],
+
+            "| EARLY:",
+
+            early_signal.get(
+
+                "signal",
+
+                False
+
+            ),
+
+            "|",
+
+            elapsed,
+
+            "s"
+
+        )
+
+
+
+
+
+
+        return signal
+
+
+
+
+
+
+    except Exception as e:
+
+
+        print(
+
+            "ERROR",
+
+            symbol,
+
+            e
+
+        )
+
+
+        traceback.print_exc()
+
+
+
+        return None
+
+
+
+
+# ============================================================
+# END PART 2/3
+# ============================================================# ============================================================
+# RUN SCAN
+# ============================================================
+
+
+def run_scan():
+
+
+    print("\n")
+    print("=" * 60)
+
+
+    print(
+
+        "NEW SCAN",
+
+        datetime.now()
+
+    )
+
+
+    print("=" * 60)
+
+
+
+
+
+    try:
+
+
+        candidates = get_candidates()
+
+
+
+
+
+        if not candidates:
+
+
+            print(
+
+                "NO CANDIDATES"
+
+            )
+
+
+            return
+
+
+
+
+
+        symbols = [
+
+
+            item.get(
+
+                "symbol"
+
+            )
+
+            if isinstance(
+
+                item,
+
+                dict
+
+            )
+
+            else item
+
+
+            for item in candidates
+
+
+        ]
+
+
+
+
+
+        print(
+
+            "TOTAL CANDIDATES:",
+
+            len(symbols)
+
+        )
+
+
+
+
+
+        signals = []
+
+
+
+
+
+        with ThreadPoolExecutor(
+
+            max_workers=MAX_WORKERS
+
+        ) as executor:
+
+
+
+
+            futures = {
+
+
+
+                executor.submit(
+
+                    analyze_symbol,
+
+                    symbol
+
+                ):
+
+                symbol
+
+
+
+                for symbol in symbols
+
+
+
+            }
+
+
+
+
+
+            for future in as_completed(futures):
+
+
+                symbol = futures[future]
+
+
+
+                try:
+
+
+                    result = future.result()
+
+
+
+                    if result:
+
+
+                        signals.append(
+
+                            result
+
+                        )
+
+
+
+
+                except Exception as e:
+
+
+                    print(
+
+                        "THREAD ERROR",
+
+                        symbol,
+
+                        e
+
+                    )
+
+
+
+
+
+
+
+
+        print("\n")
+
+        print("=" * 60)
+
+        print(
+
+            "FINAL SIGNALS"
+
+        )
+
+        print("=" * 60)
+
+
+
+
+
+
+        if not signals:
+
+
+            print(
+
+                "NO VALID SIGNALS"
+
+            )
+
+
+            return
+
+
+
+
+
+
+        # ====================================================
+        # BEST SIGNALS FIRST
+        # ====================================================
+
+
+        signals.sort(
+
+            key=lambda x:
+
+
+            (
+
+                1
+
+                if x.get(
+
+                    "early_signal",
+
+                    {}
+
+                ).get(
+
+                    "signal",
+
+                    False
+
+                )
+
+                else 0,
+
+
+                float(
+
+                    x.get(
+
+                        "score",
+
+                        0
+
+                    )
+
+                    or 0
+
+                )
+
+            ),
+
+
+            reverse=True
+
+        )
+
+
+
+
+
+
+
+
+        for signal in signals:
+
+
+
+            print("\n")
+
+            print(signal)
+
+
+
+
+
+            # =========================
+            # EXCEL
+            # =========================
+
+
+            try:
+
+
+                save_signal(
+
+                    signal
+
+                )
+
+
+                print(
+
+                    "EXCEL SAVED"
+
+                )
+
+
+
+            except Exception as e:
+
+
+                print(
+
+                    "EXCEL ERROR:",
+
+                    e
+
+                )
+
+
+
+
+
+
+
+            # =========================
+            # TELEGRAM
+            # =========================
+
+
+            try:
+
+
+                message = build_telegram_message(
+
+                    signal
+
+                )
+
+
+
+                send_telegram(
+
+                    message
+
+                )
+
+
+
+                print(
+
+                    "TELEGRAM SENT"
+
+                )
+
+
+
+            except Exception as e:
+
+
+                print(
+
+                    "TELEGRAM ERROR:",
+
+                    e
+
+                )
+
+
+
+
+
+
+
+    except Exception as e:
+
+
+        print(
+
+            "SCAN ERROR:",
+
+            e
+
+        )
+
+
+        traceback.print_exc()
+
+
+
+
+
+
+
+# ============================================================
+# MAIN LOOP
+# ============================================================
+
+
+def main():
+
+
+    print(
+
+        "TOP MOVERS MODE ACTIVE"
+
+    )
+
+
+    print(
+
+        "AUTO LOOP EVERY 30 MINUTES"
+
+    )
+
+
+
+
+
+
+    while True:
+
+
+
+        try:
+
+
+            run_scan()
+
+
+
+
+
+        except KeyboardInterrupt:
+
+
+            print()
+
+
+            print(
+
+                "SCANNER STOPPED BY USER"
+
+            )
+
+
+            break
+
+
+
+
+
+
+        except Exception as e:
+
+
+            print(
+
+                "MAIN LOOP ERROR",
+
+                e
+
+            )
+
+
+            traceback.print_exc()
+
+
+
+
+
+        print()
+
+
+        print(
+
+            "WAITING FOR NEXT SCAN"
+
+        )
+
+
+        print(
+
+            "NEXT SCAN IN 30 MINUTES"
+
+        )
+
+
+
+
+
+        time.sleep(
+
+            SCAN_INTERVAL
+
+        )
+
+
+
+
+
+
+# ============================================================
+# START
+# ============================================================
+
+
+if __name__ == "__main__":
+
+
+    main()
+
+
+
+# ============================================================
+# END OF MEMEHUNTER V8.9
+# ============================================================
+============================================================
+FILE: main_v75.py
+SIZE: 20740 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V8.9 FINAL
+# TOP MOVERS AUTO SCANNER
+#
+# AI REVIEWER INTEGRATION
+# OLLAMA + QWEN
+#
+# AI ÙÙ‚Ø· Ù„Ø§ÛŒÙ‡ ØªØ§ÛŒÛŒØ¯ Ø§Ø³Øª
+# Ø¨Ø¯ÙˆÙ† ØªØºÛŒÛŒØ± Decision Engine
+# Ø¨Ø¯ÙˆÙ† ØªØºÛŒÛŒØ± Hunter Score
+# ============================================================
+
+
+import os
+import sys
+import time
+import traceback
+
+
+from datetime import datetime
+
+
+from concurrent.futures import (
+    ThreadPoolExecutor,
+    as_completed
+)
+
+
+
+print("\n" + "=" * 60)
+print("MEMEHUNTER V8.9 FINAL")
+print("TOP MOVERS AUTO SCANNER")
+print("AI REVIEWER ENABLED")
+print("=" * 60)
+
+
+
+# ============================================================
+# CONFIG
+# ============================================================
+
+
+from config import MAX_WORKERS
+
+
+
+# ============================================================
+# API
+# ============================================================
+
+
+from api.top_movers import get_candidates
+
+from api.excel_logger import save_signal
+
+
+
+# ============================================================
+# ENGINE
+# ============================================================
+
+
+from scanners_v75.v8_engine import process_v8_symbol
+
+
+
+# ============================================================
+# AI REVIEWER
+# ============================================================
+
+
+AI_ENABLED = True
+
+
+try:
+
+    from scanners_v75.ai.ai_manager import AIManager
+
+    from scanners_v75.ai_signal_adapter import (
+        build_ai_signal_context
+    )
+
+
+    ai_manager = AIManager()
+
+
+    print(
+        "AI MODULE LOADED"
+    )
+
+
+except Exception as e:
+
+
+    AI_ENABLED = False
+
+    ai_manager = None
+
+
+    print(
+        "AI MODULE DISABLED:",
+        e
+    )
+
+
+
+
+
+# ============================================================
+# TELEGRAM
+# ============================================================
+
+
+from telegram_bot import send_telegram
+
+
+
+
+
+# ============================================================
+# BACKTEST IMPORT FIX
+# ============================================================
+
+
+BACKTEST_AVAILABLE = False
+
+run_backtest = None
+
+build_report = None
+
+
+
+try:
+
+
+    from core.backtest_engine import run_backtest
+
+    from core.backtest_report import build_report
+
+    from core.backtest_auditor import run_audit
+
+
+    BACKTEST_AVAILABLE = True
+
+
+    print(
+        "BACKTEST MODULE LOADED"
+    )
+
+
+
+except Exception as e:
+
+
+    print(
+        "BACKTEST IMPORT ERROR:",
+        repr(e)
+    )
+
+
+    traceback.print_exc()
+
+
+    BACKTEST_AVAILABLE = False
+
+
+
+
+
+# ============================================================
+# SETTINGS
+# ============================================================
+
+
+SCAN_INTERVAL = 30 * 60
+
+
+BACKTEST_INTERVAL = 12 * 60 * 60
+
+
+EARLY_MIN_SCORE = 70
+
+
+
+last_backtest_time = 0
+
+
+
+
+
+# ============================================================
+# PROJECT ROOT
+# ============================================================
+
+
+def get_project_root():
+
+
+    if getattr(
+        sys,
+        "frozen",
+        False
+    ):
+
+
+        exe_dir = os.path.dirname(
+            sys.executable
+        )
+
+
+
+        if os.path.exists(
+            os.path.join(
+                exe_dir,
+                "core"
+            )
+        ):
+
+            return exe_dir
+
+
+
+        parent_dir = os.path.dirname(
+            exe_dir
+        )
+
+
+        if os.path.exists(
+            os.path.join(
+                parent_dir,
+                "core"
+            )
+        ):
+
+            return parent_dir
+
+
+
+        return exe_dir
+
+
+
+
+    return os.path.dirname(
+        os.path.abspath(__file__)
+    )
+
+
+
+
+
+# ============================================================
+# AUTO BACKTEST
+# ============================================================
+
+
+def run_auto_analytics():
+
+
+    global last_backtest_time
+
+
+
+    now = time.time()
+
+
+
+    if now - last_backtest_time < BACKTEST_INTERVAL:
+
+        return
+
+
+
+
+    print("\n")
+
+    print("=" * 60)
+
+    print(
+        "AUTO BACKTEST + REPORT"
+    )
+
+    print("=" * 60)
+
+
+
+
+    try:
+
+
+        if not BACKTEST_AVAILABLE:
+
+
+            print(
+                "BACKTEST NOT AVAILABLE"
+            )
+
+
+            return
+
+
+
+        result = run_backtest()
+
+
+
+        print(
+            "BACKTEST COMPLETE"
+        )
+
+
+
+        if build_report:
+
+
+            build_report()
+
+
+            print(
+                "REPORT COMPLETE"
+            )
+
+
+
+        run_audit()
+
+
+        print(
+            "AUDIT COMPLETE"
+        )
+
+
+
+        last_backtest_time = now
+
+
+
+
+    except Exception as e:
+
+
+        print(
+            "AUTO ANALYTICS ERROR:",
+            e
+        )
+
+
+        traceback.print_exc()# ============================================================
+# SIGNAL VALIDATION
+# ============================================================
+
+
+def valid_signal(trade):
+
+
+    if not trade:
+
+        return False
+
+
+
+    direction = trade.get(
+        "direction",
+        "WATCH"
+    )
+
+
+
+    if direction not in (
+        "LONG",
+        "SHORT"
+    ):
+
+        return False
+
+
+
+
+    try:
+
+        confidence = float(
+            trade.get(
+                "confidence",
+                trade.get(
+                    "direction_confidence",
+                    0
+                )
+            )
+            or 0
+        )
+
+    except:
+
+        confidence = 0
+
+
+
+
+    try:
+
+        hunter_score = float(
+            trade.get(
+                "hunter_score",
+                trade.get(
+                    "score",
+                    0
+                )
+            )
+            or 0
+        )
+
+    except:
+
+        hunter_score = 0
+
+
+
+
+    level = trade.get(
+        "signal_level",
+        trade.get(
+            "level",
+            ""
+        )
+    )
+
+
+
+
+    if hunter_score >= 75 and confidence >= 70:
+
+        return True
+
+
+
+
+    if hunter_score >= 65 and confidence >= 80:
+
+        return True
+
+
+
+
+    if level == "ELITE" and confidence >= 75:
+
+        return True
+
+
+
+
+    return False
+
+
+
+
+
+
+
+# ============================================================
+# TELEGRAM FORMAT
+# ============================================================
+
+
+def build_telegram_message(signal):
+
+
+    reasons = signal.get(
+        "reasons",
+        []
+    )
+
+
+
+    if not isinstance(
+        reasons,
+        list
+    ):
+
+        reasons = [
+            str(reasons)
+        ]
+
+
+
+
+    ai_text = ""
+
+
+
+    ai = signal.get(
+        "ai_review",
+        {}
+    )
+
+
+
+    if isinstance(
+        ai,
+        dict
+    ) and ai.get(
+        "success",
+        False
+    ):
+
+
+
+        ai_text = f"""
+
+<b>ðŸ¤– AI REVIEW</b>
+
+
+Approved:
+{ai.get('approved')}
+
+
+AI Confidence:
+{ai.get('confidence')}%
+
+
+Risk:
+{ai.get('risk')}
+
+
+Summary:
+{ai.get('summary')}
+
+"""
+
+
+
+
+
+
+
+    return f"""
+
+ðŸš€ <b>MemeHunter V8.9 FINAL Signal</b>
+
+
+<b>Symbol:</b>
+{signal.get('symbol','')}
+
+
+<b>Direction:</b>
+{signal.get('direction','')}
+
+
+<b>Level:</b>
+{signal.get('level','')}
+
+
+<b>Score:</b>
+{signal.get('score',0)}
+
+
+<b>Confidence:</b>
+{signal.get('confidence',0)}
+
+
+{ai_text}
+
+
+
+<b>Entry:</b>
+{signal.get('entry_zone','N/A')}
+
+
+<b>Stop Loss:</b>
+{signal.get('stop_loss','N/A')}
+
+
+<b>TP1:</b>
+{signal.get('tp1','N/A')}
+
+
+<b>TP2:</b>
+{signal.get('tp2','N/A')}
+
+
+<b>Reasons:</b>
+
+{', '.join(reasons)}
+
+
+<i>{signal.get('time','')}</i>
+
+"""
+
+
+
+
+
+# ============================================================
+# ANALYZE SYMBOL
+# ============================================================
+
+
+def analyze_symbol(symbol):
+
+
+    start = time.time()
+
+
+
+    try:
+
+
+
+        print(
+            "\nAnalyzing",
+            symbol
+        )
+
+
+
+        result = process_v8_symbol(
+
+            symbol
+
+        )
+
+
+
+        if not result:
+
+            return None
+
+
+
+
+        trade = result.get(
+            "trade",
+            {}
+        )
+
+        print(
+    "DEBUG TRADE:",
+    symbol,
+    trade
+)
+
+        if not trade:
+
+            return None
+
+
+
+
+        if not valid_signal(trade):
+
+
+            print(
+
+                symbol,
+
+                "FILTERED"
+
+            )
+
+
+            return None
+
+
+
+
+
+        hunter_data = result.get(
+            "hunter_score",
+            {}
+        )
+
+
+
+        if not isinstance(
+            hunter_data,
+            dict
+        ):
+
+            hunter_data = {}
+
+
+
+
+
+        score = trade.get(
+
+            "hunter_score",
+
+            hunter_data.get(
+                "total_score",
+                0
+            )
+
+        )
+
+
+
+        try:
+
+            score = float(score)
+
+        except:
+
+            score = 0
+
+
+
+
+
+        confidence = trade.get(
+
+            "direction_confidence",
+
+            trade.get(
+                "confidence",
+                0
+            )
+
+        )
+
+
+
+        try:
+
+            confidence = float(confidence)
+
+        except:
+
+            confidence = 0
+
+
+
+
+
+        signal = {
+
+
+            "time":
+
+                datetime.now().strftime(
+                    "%Y-%m-%d %H:%M:%S"
+                ),
+
+
+
+            "symbol":
+
+                symbol,
+
+
+
+            "direction":
+
+                trade.get(
+                    "direction",
+                    "UNKNOWN"
+                ),
+
+
+
+            "level":
+
+                trade.get(
+                    "signal_level",
+                    trade.get(
+                        "level",
+                        ""
+                    )
+                ),
+
+
+
+            "score":
+
+                round(
+                    score,
+                    2
+                ),
+
+
+
+            "confidence":
+
+                round(
+                    confidence,
+                    2
+                ),
+
+
+
+            "hunter_score":
+
+                hunter_data,
+
+
+
+            "market_score":
+
+                hunter_data.get(
+                    "market_structure",
+                    {}
+                ).get(
+                    "score",
+                    0
+                ),
+
+
+
+            "derivatives_score":
+
+                hunter_data.get(
+                    "derivatives",
+                    {}
+                ).get(
+                    "score",
+                    0
+                ),
+
+
+
+            "exhaustion_score":
+
+                hunter_data.get(
+                    "exhaustion",
+                    {}
+                ).get(
+                    "score",
+                    0
+                ),
+
+
+
+            "entry_zone":
+
+                trade.get(
+                    "entry_zone",
+                    "N/A"
+                ),
+
+
+
+            "stop_loss":
+
+                trade.get(
+                    "stop_loss",
+                    "N/A"
+                ),
+
+
+
+            "tp1":
+
+                trade.get(
+                    "tp1",
+                    "N/A"
+                ),
+
+
+
+            "tp2":
+
+                trade.get(
+                    "tp2",
+                    "N/A"
+                ),
+
+
+
+            "reasons":
+
+                trade.get(
+                    "reasons",
+                    []
+                ),
+
+
+
+            "decision":
+
+                result.get(
+                    "decision",
+                    {}
+                )
+
+        }
+
+
+
+
+        # ====================================================
+        # AI REVIEW
+        #
+        # AFTER DECISION ENGINE ONLY
+        # NO SCORE CHANGE
+        # SMART MONEY INCLUDED
+        # ====================================================
+
+
+        if AI_ENABLED and ai_manager:
+
+
+            try:
+
+
+                smart_money_data = result.get(
+                    "smart_money",
+                    {}
+                )
+
+
+                if not smart_money_data:
+
+
+                    smart_money_data = (
+                        signal.get(
+                            "decision",
+                            {}
+                        )
+                        .get(
+                            "smart_money",
+                            {}
+                        )
+                    )
+
+
+
+                ai_context = build_ai_signal_context(
+
+
+                    symbol,
+
+
+                    signal.get(
+                        "hunter_score",
+                        {}
+                    ),
+
+
+                    signal.get(
+                        "decision",
+                        {}
+                    ),
+
+
+                    smart_money_data
+
+
+                )
+
+
+
+                ai_result = ai_manager.review_signal(
+
+
+                    ai_context
+
+
+                )
+
+
+
+                if hasattr(
+                    ai_result,
+                    "to_dict"
+                ):
+
+
+                    ai_result = ai_result.to_dict()
+
+
+
+                signal["ai_review"] = ai_result
+
+
+
+            except Exception as e:
+
+
+
+                signal["ai_review"] = {
+
+
+                    "success":
+                        False,
+
+
+                    "approved":
+                        False,
+
+
+                    "confidence":
+                        0,
+
+
+                    "risk":
+                        "UNKNOWN",
+
+
+                    "summary":
+                        "AI ERROR",
+
+
+                    "error":
+                        str(e)
+
+                }
+
+
+
+                traceback.print_exc()
+
+
+
+        else:
+
+
+            signal["ai_review"] = {
+
+
+                "success":
+                    False,
+
+
+                "approved":
+                    False,
+
+
+                "confidence":
+                    0,
+
+
+                "risk":
+                    "DISABLED",
+
+
+                "summary":
+                    "AI DISABLED"
+
+            }
+
+
+
+
+
+        elapsed = round(
+
+            time.time() - start,
+
+            2
+
+        )
+
+
+
+        print(
+
+            symbol,
+
+            "|",
+
+            signal["direction"],
+
+            "|",
+
+            signal["level"],
+
+            "| SCORE:",
+
+            signal["score"],
+
+            "| AI:",
+
+            signal["ai_review"].get(
+                "approved",
+                False
+            ),
+
+            "|",
+
+            elapsed,
+
+            "s"
+
+        )
+
+
+
+
+        return signal
+
+
+
+
+
+    except Exception as e:
+
+
+        print(
+
+            "ERROR",
+
+            symbol,
+
+            e
+
+        )
+
+
+        traceback.print_exc()
+
+
+
+        return None# ============================================================
+# RUN SCAN
+# ============================================================
+
+
+def run_scan():
+
+
+    print("\n")
+
+    print("=" * 60)
+
+
+    print(
+        "NEW SCAN",
+        datetime.now()
+    )
+
+
+    print("=" * 60)
+
+
+
+
+
+    try:
+
+
+
+        candidates = get_candidates()
+
+
+
+
+        if not candidates:
+
+
+            print(
+                "NO CANDIDATES"
+            )
+
+
+            return
+
+
+
+
+
+
+        symbols = [
+
+
+            item.get(
+                "symbol"
+            )
+
+            if isinstance(
+                item,
+                dict
+            )
+
+            else item
+
+
+
+            for item in candidates
+
+
+
+        ]
+
+
+
+
+
+        print(
+
+            "TOTAL CANDIDATES:",
+
+            len(symbols)
+
+        )
+
+
+
+
+
+
+        signals = []
+
+
+
+
+
+        with ThreadPoolExecutor(
+
+            max_workers=MAX_WORKERS
+
+        ) as executor:
+
+
+
+            futures = {
+
+
+
+                executor.submit(
+
+                    analyze_symbol,
+
+                    symbol
+
+                ):
+
+                symbol
+
+
+
+                for symbol in symbols
+
+
+
+            }
+
+
+
+
+
+
+            for future in as_completed(futures):
+
+
+                symbol = futures[future]
+
+
+
+                try:
+
+
+                    result = future.result()
+
+
+
+                    if result:
+
+
+                        signals.append(
+
+                            result
+
+                        )
+
+
+
+                except Exception as e:
+
+
+
+                    print(
+
+                        "THREAD ERROR",
+
+                        symbol,
+
+                        e
+
+                    )
+
+
+
+
+
+
+
+
+        print("\n")
+
+        print("=" * 60)
+
+        print(
+            "FINAL SIGNALS"
+        )
+
+        print("=" * 60)
+
+
+
+
+
+
+        if not signals:
+
+
+            print(
+
+                "NO VALID SIGNALS"
+
+            )
+
+
+            return
+
+
+
+
+
+
+
+
+        signals.sort(
+
+
+            key=lambda x:
+
+
+            float(
+
+                x.get(
+
+                    "score",
+
+                    0
+
+                )
+
+                or 0
+
+            ),
+
+
+            reverse=True
+
+
+
+        )
+
+
+
+
+
+
+
+
+
+        for signal in signals:
+
+
+
+
+            print("\n")
+
+            print(signal)
+
+
+
+
+
+
+
+            try:
+
+
+
+
+                save_signal(
+
+                    signal
+
+                )
+
+
+
+                print(
+
+                    "EXCEL SAVED"
+
+                )
+
+
+
+
+            except Exception as e:
+
+
+
+                print(
+
+                    "EXCEL ERROR:",
+
+                    e
+
+                )
+
+
+
+
+
+
+
+
+
+            try:
+
+
+
+
+                message = build_telegram_message(
+
+                    signal
+
+                )
+
+
+
+                send_telegram(
+
+                    message
+
+                )
+
+
+
+                print(
+
+                    "TELEGRAM SENT"
+
+                )
+
+
+
+
+            except Exception as e:
+
+
+
+                print(
+
+                    "TELEGRAM ERROR:",
+
+                    e
+
+                )
+
+
+
+
+
+
+
+
+
+    except Exception as e:
+
+
+
+        print(
+
+            "SCAN ERROR:",
+
+            e
+
+        )
+
+
+        traceback.print_exc()
+
+
+
+
+
+
+
+# ============================================================
+# MAIN LOOP
+# ============================================================
+
+
+def main():
+
+
+
+    print(
+
+        "TOP MOVERS MODE ACTIVE"
+
+    )
+
+
+
+    print(
+
+        "AUTO LOOP EVERY 30 MINUTES"
+
+    )
+
+
+
+    print(
+
+        "AI REVIEW LAYER ACTIVE"
+
+    )
+
+
+
+
+
+    while True:
+
+
+
+        try:
+
+
+
+            run_auto_analytics()
+
+
+            run_scan()
+
+
+
+
+
+
+        except KeyboardInterrupt:
+
+
+
+            print()
+
+            print(
+
+                "SCANNER STOPPED BY USER"
+
+            )
+
+
+            break
+
+
+
+
+
+
+        except Exception as e:
+
+
+
+            print(
+
+                "MAIN LOOP ERROR",
+
+                e
+
+            )
+
+
+            traceback.print_exc()
+
+
+
+
+
+
+
+        print()
+
+
+
+        print(
+
+            "WAITING FOR NEXT SCAN"
+
+        )
+
+
+
+        print(
+
+            "NEXT SCAN IN 30 MINUTES"
+
+        )
+
+
+
+
+
+
+
+
+
+        try:
+
+
+
+            time.sleep(
+
+                SCAN_INTERVAL
+
+            )
+
+
+
+        except KeyboardInterrupt:
+
+
+
+            print()
+
+            print(
+
+                "EXIT REQUEST RECEIVED"
+
+            )
+
+
+            break
+
+
+
+
+
+
+
+
+
+
+# ============================================================
+# START
+# ============================================================
+
+
+if __name__ == "__main__":
+
+
+    try:
+
+
+
+        main()
+
+
+
+
+    except KeyboardInterrupt:
+
+
+
+        print()
+
+        print(
+
+            "MEMEHUNTER CLOSED"
+
+        )
+
+
+
+
+
+    except Exception as e:
+
+
+
+        print(
+
+            "FATAL ERROR:",
+
+            e
+
+        )
+
+
+        traceback.print_exc()
+
+
+
+
+# ============================================================
+# END MEMEHUNTER V8.9 FINAL
+# ============================================================
+============================================================
+FILE: main_working_backup.py
+SIZE: 10185 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER AI V6.3
+# MAIN ENGINE
+# BINANCE FUTURES SNIPER
+# TELEGRAM + HISTORY READY
+# ============================================================
+
+
+from concurrent.futures import (
+    ThreadPoolExecutor,
+    as_completed
+)
+
+
+from config import (
+    MAX_WORKERS,
+    TIMEFRAMES
+)
+
+
+from scanner import scan_market
+
+
+from api.market import get_klines
+
+
+from api.funding import get_funding_rate
+
+
+from api.open_interest import (
+    get_open_interest,
+    get_oi_change
+)
+
+
+from indicators import analyze_indicators
+
+
+from strategy import analyze_symbol
+
+
+from risk import (
+    final_signal,
+    create_trade_plan
+)
+
+
+from filter import filter_signals
+
+
+from whale import analyze_whale_pressure
+
+
+from exhaustion import detect_pump_exhaustion
+
+
+from liquidation import detect_liquidation_pressure
+
+
+from direction import detect_direction
+
+
+from confirmation import confirm_reversal
+
+
+# ================================
+# HISTORY
+# ================================
+
+from history import save_history
+
+
+
+# ================================
+# TELEGRAM
+# ================================
+
+try:
+
+    from telegram_bot import send_telegram
+
+
+except Exception:
+
+
+    def send_telegram(message):
+
+        pass
+
+
+
+
+# ============================================================
+# ANALYZE SINGLE COIN
+# ============================================================
+
+
+def analyze_coin(candidate):
+
+
+    try:
+
+
+        symbol = candidate["symbol"]
+
+
+
+        df = get_klines(
+
+            symbol,
+
+            interval=TIMEFRAMES["fast"],
+
+            limit=100
+
+        )
+
+
+
+        if df is None:
+
+            return None
+
+
+
+
+
+        indicators = analyze_indicators(df)
+
+
+
+        funding = get_funding_rate(symbol)
+
+
+
+        oi = get_open_interest(symbol)
+
+
+
+        oi_change = get_oi_change(symbol)
+
+
+
+
+        whale = analyze_whale_pressure(df)
+
+
+
+        exhaustion = detect_pump_exhaustion(df)
+
+
+
+        liquidation = detect_liquidation_pressure(df)
+
+
+
+
+        direction = detect_direction(candidate)
+
+
+
+
+
+
+        market_data = {
+
+
+            "funding": funding,
+
+
+            "open_interest": oi,
+
+
+            "oi_change": oi_change,
+
+
+            "df": df,
+
+
+            "whale": whale,
+
+
+            "exhaustion": exhaustion,
+
+
+            "liquidation": liquidation,
+
+
+            "direction": direction,
+
+
+            "market_type": candidate["type"],
+
+
+            "change": candidate["change"]
+
+
+        }
+
+
+
+
+
+
+        result = analyze_symbol(
+
+            symbol,
+
+            indicators,
+
+            market_data,
+
+            df
+
+        )
+
+
+
+
+        if result is None:
+
+            return None
+
+
+
+
+
+        result["symbol"] = symbol
+
+
+        result["market_type"] = candidate["type"]
+
+
+        result["change"] = candidate["change"]
+
+
+        result["direction"] = direction
+
+
+
+
+
+        confirmation = confirm_reversal(
+
+            df,
+
+            result["signal"]
+
+        )
+
+
+
+        result["confirmation"] = confirmation
+
+
+
+
+        return result
+
+
+
+
+
+    except Exception as e:
+
+
+        print(
+
+            "ANALYZE ERROR:",
+
+            candidate.get("symbol"),
+
+            e
+
+        )
+
+
+        return None
+
+
+
+
+
+# ============================================================
+# TELEGRAM MESSAGE BUILDER
+# ============================================================
+
+
+def create_message(results):
+
+
+    message = ""
+
+
+    message += "ðŸ”¥ MEMEHUNTER AI V6.3\n"
+
+
+    message += "====================\n\n"
+
+
+
+
+    for item in results[:10]:
+
+
+        final = item.get(
+
+            "final",
+
+            {}
+
+        )
+
+
+        confirmation = item.get(
+
+            "confirmation",
+
+            {}
+
+        )
+
+
+
+        message += (
+
+            f"ðŸª™ {item.get('symbol')}\n"
+
+        )
+
+
+        message += (
+
+            f"ðŸ“Œ SIDE: {final.get('signal')}\n"
+
+        )
+
+
+        message += (
+
+            f"ðŸ“Š SCORE: {final.get('score')}%\n"
+
+        )
+
+
+        message += (
+
+            f"âœ… CONFIRM: {confirmation.get('score',0)}%\n"
+
+        )
+
+
+        message += (
+
+            f"ðŸ“ˆ TYPE: {item.get('market_type')}\n"
+
+        )
+
+
+        message += (
+
+            f"ðŸ’¡ {final.get('reason',[])}\n\n"
+
+        )
+
+
+
+
+    return message
+# ============================================================
+# RUN ENGINE
+# ============================================================
+
+
+def run():
+
+
+    print()
+
+    print(
+        "ðŸ”¥ MEMEHUNTER AI V6.2"
+    )
+
+    print(
+        "=" * 60
+    )
+
+
+
+    candidates = scan_market()
+
+
+
+    print()
+
+    print(
+        "Analyzing:",
+        len(candidates),
+        "symbols"
+    )
+
+
+
+    results = []
+
+
+
+    with ThreadPoolExecutor(
+        max_workers=MAX_WORKERS
+    ) as executor:
+
+
+        futures = [
+
+            executor.submit(
+                analyze_coin,
+                item
+            )
+
+            for item in candidates
+
+        ]
+
+
+        for future in as_completed(futures):
+
+
+            data = future.result()
+
+
+            if data:
+
+                results.append(data)
+
+
+
+
+    final_results = []
+
+
+
+    for item in results:
+
+
+        signal = final_signal(item)
+
+
+
+        if signal["signal"] != "NO TRADE":
+
+
+            item["final"] = signal
+
+
+            final_results.append(item)
+
+
+
+
+    print()
+
+    print(
+        "BEFORE FILTER:",
+        len(final_results)
+    )
+
+
+
+    final_results = filter_signals(
+        final_results
+    )
+
+
+
+    print()
+
+    print(
+        "ðŸ”¥ MEMEHUNTER AI V6.2 SNIPER RADAR"
+    )
+
+    print(
+        "=" * 60
+    )
+
+
+
+    if not final_results:
+
+
+        print(
+            "NO HIGH QUALITY SIGNAL"
+        )
+
+        return []
+
+
+
+
+    for item in final_results[:10]:
+
+
+        final = item.get(
+            "final",
+            {}
+        )
+
+
+        confirmation = item.get(
+            "confirmation",
+            {}
+        )
+
+
+        print()
+
+        print(
+            item["symbol"]
+        )
+
+
+        print(
+            "SIDE:",
+            final.get("signal")
+        )
+
+
+        print(
+            "PROBABILITY:",
+            final.get("score"),
+            "%"
+        )
+
+
+        print(
+            "QUALITY:",
+            final.get("quality")
+        )
+
+
+        print(
+            "CONFIRMATION:",
+            confirmation.get(
+                "score",
+                0
+            ),
+            "%"
+        )
+
+
+        print(
+            "REASONS:",
+            final.get(
+                "reason",
+                []
+            )
+        )
+
+
+        plan = create_trade_plan(
+            final.get("signal")
+        )
+
+
+        if plan:
+
+
+            print(
+                "ENTRY:",
+                plan.get("entry")
+            )
+
+
+            print(
+                "SL:",
+                plan.get("stop_loss")
+            )
+
+
+            print(
+                "TP1:",
+                plan.get("take_profit_1")
+            )
+
+
+            print(
+                "TP2:",
+                plan.get("take_profit_2")
+            )
+
+
+        print(
+            "-" * 50
+        )
+
+
+
+    # ========================================================
+    # SAVE HISTORY
+    # ========================================================
+
+
+    for item in final_results:
+
+
+        try:
+
+            save_history(item)
+
+
+        except Exception as e:
+
+
+            print(
+                "HISTORY ERROR:",
+                e
+            )
+
+
+
+    # ========================================================
+    # TELEGRAM
+    # ========================================================
+
+
+    try:
+
+
+        telegram_text = create_message(
+            final_results
+        )
+
+
+        send_telegram(
+            telegram_text
+        )
+
+
+        print(
+            "âœ… TELEGRAM SENT"
+        )
+
+
+    except Exception as e:
+
+
+        print(
+            "TELEGRAM ERROR:",
+            e
+        )
+
+
+
+    print()
+
+    print(
+        "âœ… SCAN FINISHED"
+    )
+
+
+    return final_results
+
+
+
+# ============================================================
+# START
+# ============================================================
+
+
+if __name__ == "__main__":
+
+
+    run()
+    # ============================================================
+# FORMAT TELEGRAM MESSAGE
+# ============================================================
+
+
+def create_message(results):
+
+
+    message = ""
+
+    message += "ðŸ”¥ MEMEHUNTER AI V6.2\n"
+    message += "====================\n\n"
+
+
+    for item in results[:10]:
+
+
+        final = item.get(
+            "final",
+            {}
+        )
+
+
+        confirmation = item.get(
+            "confirmation",
+            {}
+        )
+
+
+        message += (
+            f"ðŸª™ {item.get('symbol')}\n"
+        )
+
+
+        message += (
+            f"ðŸ“Œ SIDE: {final.get('signal')}\n"
+        )
+
+
+        message += (
+            f"ðŸ“Š SCORE: {final.get('score')}%\n"
+        )
+
+
+        message += (
+            f"âœ… CONFIRM: {confirmation.get('score',0)}%\n"
+        )
+
+
+        message += (
+            f"â­ QUALITY: {final.get('quality')}\n"
+        )
+
+
+        message += (
+            f"ðŸ“ˆ TYPE: {item.get('market_type')}\n"
+        )
+
+
+        message += (
+            f"ðŸ’¡ REASON: {final.get('reason',[])}\n\n"
+        )
+
+
+        message += (
+            "--------------------\n"
+        )
+
+
+    return message
+
+
+
+
+# ============================================================
+# START
+# ============================================================
+
+
+if __name__ == "__main__":
+
+
+    run()
+============================================================
+FILE: meme_engine.py
+SIZE: 4636 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER AI V6.5
+# MEME DISCOVERY SCORE ENGINE
+# PUMP / DUMP HUNTER
+# ============================================================
+
+
+def calculate_meme_score(
+        candidate,
+        momentum,
+        volume_data=None,
+        oi_change=None,
+        whale=None
+):
+
+
+    score = 0
+
+    reasons = []
+
+
+
+    # ========================================================
+    # MARKET MOVEMENT
+    # ========================================================
+
+    change = candidate.get(
+        "change",
+        0
+    )
+
+
+    market_type = candidate.get(
+        "type",
+        ""
+    )
+
+
+
+    # -----------------------------
+    # PUMP COIN
+    # -----------------------------
+
+    if market_type == "PUMP":
+
+
+        if change >= 50:
+
+            score += 25
+
+            reasons.append(
+                "Extreme Pump"
+            )
+
+
+        elif change >= 25:
+
+            score += 20
+
+            reasons.append(
+                "Strong Pump"
+            )
+
+
+        elif change >= 10:
+
+            score += 10
+
+            reasons.append(
+                "Active Pump"
+            )
+
+
+
+    # -----------------------------
+    # DUMP COIN
+    # -----------------------------
+
+    elif market_type == "DUMP":
+
+
+        if change <= -50:
+
+            score += 25
+
+            reasons.append(
+                "Extreme Dump"
+            )
+
+
+        elif change <= -25:
+
+            score += 20
+
+            reasons.append(
+                "Heavy Dump"
+            )
+
+
+        elif change <= -10:
+
+            score += 10
+
+            reasons.append(
+                "Active Dump"
+            )
+
+
+
+
+    # ========================================================
+    # MOMENTUM
+    # ========================================================
+
+
+    if momentum:
+
+
+        status = momentum.get(
+            "status"
+        )
+
+
+
+        if status == "STRONG":
+
+            score += 20
+
+            reasons.append(
+                "Strong Momentum"
+            )
+
+
+
+        elif status == "ACTIVE":
+
+            score += 10
+
+            reasons.append(
+                "Active Momentum"
+            )
+
+
+
+        elif status == "DUMP":
+
+
+            score += 15
+
+            reasons.append(
+                "Heavy Selling Pressure"
+            )
+
+
+
+
+    # ========================================================
+    # OPEN INTEREST
+    # ========================================================
+
+
+    if oi_change is not None:
+
+
+        if oi_change >= 10:
+
+
+            score += 15
+
+            reasons.append(
+                "OI Expansion"
+            )
+
+
+        elif oi_change <= -10:
+
+
+            score += 10
+
+            reasons.append(
+                "OI Flush"
+            )
+
+
+
+
+    # ========================================================
+    # WHALE ACTIVITY
+    # ========================================================
+
+
+    if whale:
+
+
+        whale_score = whale.get(
+            "score",
+            0
+        )
+
+
+        score += whale_score
+
+
+
+        if whale_score > 0:
+
+
+            reasons.append(
+                whale.get(
+                    "side",
+                    "Whale Activity"
+                )
+            )
+
+
+
+
+    # ========================================================
+    # VOLUME
+    # ========================================================
+
+
+    if volume_data:
+
+
+        ratio = volume_data.get(
+            "volume_ratio",
+            0
+        )
+
+
+
+        if ratio >= 3:
+
+
+            score += 15
+
+            reasons.append(
+                "Volume Explosion"
+            )
+
+
+        elif ratio >= 2:
+
+
+            score += 8
+
+            reasons.append(
+                "Volume Increase"
+            )
+
+
+
+
+    # ========================================================
+    # LIMIT
+    # ========================================================
+
+
+    score = min(
+        score,
+        100
+    )
+
+
+
+    # ========================================================
+    # CATEGORY
+    # ========================================================
+
+
+    if score >= 80:
+
+
+        category = "HOT MEME"
+
+
+
+    elif score >= 65:
+
+
+        category = "WATCHLIST"
+
+
+
+    else:
+
+
+        category = "LOW QUALITY"
+
+
+
+
+
+    return {
+
+
+        "score": score,
+
+
+        "category": category,
+
+
+        "reasons": reasons
+
+
+    }
+============================================================
+FILE: MemeHunterV8.9_AI.spec
+SIZE: 795 bytes
+============================================================
+# -*- mode: python ; coding: utf-8 -*-
+
+
+a = Analysis(
+    ['main_v75.py'],
+    pathex=[],
+    binaries=[],
+    datas=[('scanners_v75', 'scanners_v75'), ('api', 'api'), ('core', 'core'), ('data', 'data')],
+    hiddenimports=[],
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=[],
+    noarchive=False,
+    optimize=0,
+)
+pyz = PYZ(a.pure)
+
+exe = EXE(
+    pyz,
+    a.scripts,
+    a.binaries,
+    a.datas,
+    [],
+    name='MemeHunterV8.9_AI',
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=True,
+    upx_exclude=[],
+    runtime_tmpdir=None,
+    console=True,
+    disable_windowed_traceback=False,
+    argv_emulation=False,
+    target_arch=None,
+    codesign_identity=None,
+    entitlements_file=None,
+)
+
+============================================================
+FILE: momentum.py
+SIZE: 1685 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER AI V6.4
+# MOMENTUM ENGINE
+# ============================================================
+
+from api.market import get_klines
+
+
+def calculate_change(df):
+
+    if df is None or len(df) < 2:
+        return 0
+
+
+    first = df.iloc[0]["close"]
+
+    last = df.iloc[-1]["close"]
+
+
+    change = (
+        (last - first)
+        /
+        first
+        *
+        100
+    )
+
+
+    return round(change, 2)
+
+
+
+def get_momentum(symbol):
+
+
+    result = {
+
+        "5m": 0,
+
+        "15m": 0,
+
+        "30m": 0,
+
+        "1h": 0,
+
+        "status": "NORMAL"
+
+    }
+
+
+
+    try:
+
+
+        timeframes = {
+
+            "5m": "5m",
+
+            "15m": "15m",
+
+            "30m": "30m",
+
+            "1h": "1h"
+
+        }
+
+
+
+        scores = []
+
+
+
+        for name, interval in timeframes.items():
+
+
+            df = get_klines(
+
+                symbol,
+
+                interval=interval,
+
+                limit=50
+
+            )
+
+
+            change = calculate_change(df)
+
+
+            result[name] = change
+
+
+            scores.append(change)
+
+
+
+        total = sum(scores)
+
+
+
+        if total > 10:
+
+
+            result["status"] = "STRONG"
+
+
+
+        elif total > 3:
+
+
+            result["status"] = "ACTIVE"
+
+
+
+        elif total < -10:
+
+
+            result["status"] = "DUMP"
+
+
+
+        else:
+
+
+            result["status"] = "NORMAL"
+
+
+
+    except Exception as e:
+
+
+        print(
+
+            "MOMENTUM ERROR:",
+
+            symbol,
+
+            e
+
+        )
+
+
+
+    return result
+============================================================
+FILE: oi_history.json
+SIZE: 12516 bytes
+============================================================
+{
+    "ERAUSDT": [
+        {
+            "time": 1784630794.8481107,
+            "oi": 73880449.0
+        },
+        {
+            "time": 1784630907.0863607,
+            "oi": 73865737.0
+        },
+        {
+            "time": 1784630971.2558098,
+            "oi": 74136179.0
+        },
+        {
+            "time": 1784631067.86734,
+            "oi": 74270563.0
+        },
+        {
+            "time": 1784631785.489142,
+            "oi": 76289270.0
+        },
+        {
+            "time": 1784631943.4080448,
+            "oi": 77931364.0
+        },
+        {
+            "time": 1784632028.625641,
+            "oi": 77908081.0
+        },
+        {
+            "time": 1784632254.2383168,
+            "oi": 79342653.0
+        },
+        {
+            "time": 1784632324.3263478,
+            "oi": 79786319.0
+        },
+        {
+            "time": 1784632569.03179,
+            "oi": 80534389.0
+        },
+        {
+            "time": 1784633623.6081436,
+            "oi": 85129370.0
+        },
+        {
+            "time": 1784635296.0329914,
+            "oi": 82676781.0
+        },
+        {
+            "time": 1784635447.7199836,
+            "oi": 81765869.0
+        },
+        {
+            "time": 1784635738.9499307,
+            "oi": 82051556.0
+        },
+        {
+            "time": 1784636019.4136806,
+            "oi": 82030563.0
+        },
+        {
+            "time": 1784636041.0964808,
+            "oi": 82006511.0
+        }
+    ],
+    "ONUSDT": [
+        {
+            "time": 1784630800.1464546,
+            "oi": 34560158.0
+        },
+        {
+            "time": 1784630915.6569529,
+            "oi": 34542821.0
+        },
+        {
+            "time": 1784630977.805483,
+            "oi": 34685521.0
+        },
+        {
+            "time": 1784631072.4584186,
+            "oi": 34757434.0
+        },
+        {
+            "time": 1784631813.5645497,
+            "oi": 34014664.0
+        },
+        {
+            "time": 1784631955.2165146,
+            "oi": 33934845.0
+        },
+        {
+            "time": 1784632049.0793285,
+            "oi": 33900214.0
+        },
+        {
+            "time": 1784632268.5269728,
+            "oi": 33942902.0
+        },
+        {
+            "time": 1784632334.1243324,
+            "oi": 34013500.0
+        },
+        {
+            "time": 1784632592.6601288,
+            "oi": 33970494.0
+        },
+        {
+            "time": 1784633647.3555043,
+            "oi": 32711050.0
+        },
+        {
+            "time": 1784635771.9120107,
+            "oi": 30535372.0
+        }
+    ],
+    "ZHIPUUSDT": [
+        {
+            "time": 1784630806.6679926,
+            "oi": 31124.92
+        },
+        {
+            "time": 1784630922.267574,
+            "oi": 30899.27
+        },
+        {
+            "time": 1784630987.4940813,
+            "oi": 30979.37
+        },
+        {
+            "time": 1784631079.6147885,
+            "oi": 31039.34
+        },
+        {
+            "time": 1784631792.2341733,
+            "oi": 30817.1
+        },
+        {
+            "time": 1784631949.578302,
+            "oi": 30776.71
+        },
+        {
+            "time": 1784632036.8472679,
+            "oi": 31275.29
+        },
+        {
+            "time": 1784632259.850742,
+            "oi": 31350.99
+        },
+        {
+            "time": 1784632327.9656444,
+            "oi": 31153.26
+        },
+        {
+            "time": 1784632575.084955,
+            "oi": 31197.66
+        },
+        {
+            "time": 1784633632.2267084,
+            "oi": 30569.32
+        },
+        {
+            "time": 1784635314.7864735,
+            "oi": 30370.33
+        },
+        {
+            "time": 1784635465.639874,
+            "oi": 30478.45
+        },
+        {
+            "time": 1784635748.7528768,
+            "oi": 30357.86
+        },
+        {
+            "time": 1784636030.497928,
+            "oi": 30220.74
+        }
+    ],
+    "ESPORTSUSDT": [
+        {
+            "time": 1784630812.8698485,
+            "oi": 515510048.0
+        },
+        {
+            "time": 1784630928.1865766,
+            "oi": 516779827.0
+        },
+        {
+            "time": 1784630983.4708881,
+            "oi": 516707658.0
+        },
+        {
+            "time": 1784631090.3830628,
+            "oi": 516853414.0
+        },
+        {
+            "time": 1784631805.0431156,
+            "oi": 516119028.0
+        },
+        {
+            "time": 1784631962.411663,
+            "oi": 515049666.0
+        },
+        {
+            "time": 1784632042.7616353,
+            "oi": 515804057.0
+        },
+        {
+            "time": 1784632274.7322934,
+            "oi": 516195199.0
+        },
+        {
+            "time": 1784632339.0114975,
+            "oi": 517534992.0
+        },
+        {
+            "time": 1784632597.7273788,
+            "oi": 518555877.0
+        },
+        {
+            "time": 1784633628.2166169,
+            "oi": 521572687.0
+        },
+        {
+            "time": 1784635307.8126774,
+            "oi": 546645090.0
+        },
+        {
+            "time": 1784635459.6303308,
+            "oi": 547679703.0
+        },
+        {
+            "time": 1784635743.9114707,
+            "oi": 546963067.0
+        },
+        {
+            "time": 1784636026.2351942,
+            "oi": 543957592.0
+        },
+        {
+            "time": 1784636049.2719557,
+            "oi": 544152033.0
+        }
+    ],
+    "EPICUSDT": [
+        {
+            "time": 1784630817.573514,
+            "oi": 11125400.3
+        },
+        {
+            "time": 1784630934.4652448,
+            "oi": 11138594.5
+        },
+        {
+            "time": 1784630993.0944536,
+            "oi": 11156811.5
+        },
+        {
+            "time": 1784631085.3208976,
+            "oi": 11194261.7
+        },
+        {
+            "time": 1784631798.2765892,
+            "oi": 11385878.1
+        },
+        {
+            "time": 1784631971.568277,
+            "oi": 11365408.6
+        },
+        {
+            "time": 1784632064.4444463,
+            "oi": 11363630.8
+        },
+        {
+            "time": 1784632280.7212627,
+            "oi": 11379627.7
+        },
+        {
+            "time": 1784632344.5686374,
+            "oi": 11398503.0
+        },
+        {
+            "time": 1784632586.7286701,
+            "oi": 11551568.7
+        },
+        {
+            "time": 1784633639.0141916,
+            "oi": 11632493.9
+        },
+        {
+            "time": 1784635470.5484037,
+            "oi": 11776180.8
+        },
+        {
+            "time": 1784635754.5321367,
+            "oi": 11773738.2
+        }
+    ],
+    "IRENUSDT": [
+        {
+            "time": 1784630940.3420513,
+            "oi": 31548.52
+        },
+        {
+            "time": 1784630999.9362204,
+            "oi": 31570.13
+        },
+        {
+            "time": 1784631098.7422597,
+            "oi": 31556.99
+        },
+        {
+            "time": 1784631822.5664015,
+            "oi": 31370.84
+        },
+        {
+            "time": 1784632003.2909474,
+            "oi": 31460.06
+        },
+        {
+            "time": 1784632089.8852284,
+            "oi": 31475.3
+        },
+        {
+            "time": 1784632299.571998,
+            "oi": 31487.18
+        },
+        {
+            "time": 1784632365.9942625,
+            "oi": 31475.37
+        },
+        {
+            "time": 1784632610.240099,
+            "oi": 31312.78
+        },
+        {
+            "time": 1784635502.7939043,
+            "oi": 30895.56
+        }
+    ],
+    "ONDOUSDT": [
+        {
+            "time": 1784630944.6951911,
+            "oi": 114367395.7
+        },
+        {
+            "time": 1784631010.742126,
+            "oi": 114315331.2
+        },
+        {
+            "time": 1784631108.8762324,
+            "oi": 114357771.6
+        },
+        {
+            "time": 1784631827.9306414,
+            "oi": 113887150.1
+        },
+        {
+            "time": 1784631998.6032865,
+            "oi": 113964222.9
+        },
+        {
+            "time": 1784632082.721597,
+            "oi": 114035316.2
+        },
+        {
+            "time": 1784632293.1569963,
+            "oi": 114252204.5
+        },
+        {
+            "time": 1784632353.7502043,
+            "oi": 114260667.5
+        },
+        {
+            "time": 1784632621.726858,
+            "oi": 114097828.4
+        },
+        {
+            "time": 1784633657.7985578,
+            "oi": 114181065.5
+        },
+        {
+            "time": 1784635496.758333,
+            "oi": 114619217.3
+        },
+        {
+            "time": 1784635795.7376997,
+            "oi": 114567203.6
+        }
+    ],
+    "LAUSDT": [
+        {
+            "time": 1784630949.6596687,
+            "oi": 67306751.0
+        },
+        {
+            "time": 1784631016.264911,
+            "oi": 67465667.7
+        },
+        {
+            "time": 1784631117.8230717,
+            "oi": 67694714.5
+        },
+        {
+            "time": 1784631818.7715845,
+            "oi": 68654999.9
+        },
+        {
+            "time": 1784631985.4557343,
+            "oi": 68844256.8
+        },
+        {
+            "time": 1784632075.64359,
+            "oi": 68724145.9
+        },
+        {
+            "time": 1784632286.3262222,
+            "oi": 68424011.3
+        },
+        {
+            "time": 1784632349.8104894,
+            "oi": 68486887.6
+        },
+        {
+            "time": 1784632604.717875,
+            "oi": 68059927.1
+        },
+        {
+            "time": 1784633643.1427662,
+            "oi": 68982786.7
+        },
+        {
+            "time": 1784635483.0091362,
+            "oi": 70933819.7
+        },
+        {
+            "time": 1784635781.5506396,
+            "oi": 71077427.4
+        }
+    ],
+    "MVLLUSDT": [
+        {
+            "time": 1784630953.9053388,
+            "oi": 84215.45
+        },
+        {
+            "time": 1784631020.934415,
+            "oi": 84367.22
+        },
+        {
+            "time": 1784631126.2076027,
+            "oi": 84216.62
+        },
+        {
+            "time": 1784631831.9351234,
+            "oi": 83913.14
+        },
+        {
+            "time": 1784632014.961297,
+            "oi": 83724.56
+        },
+        {
+            "time": 1784632105.170302,
+            "oi": 83703.83
+        }
+    ],
+    "LDOUSDT": [
+        {
+            "time": 1784630959.1458442,
+            "oi": 53851584.0
+        },
+        {
+            "time": 1784631026.9236765,
+            "oi": 53843775.0
+        },
+        {
+            "time": 1784631134.014516,
+            "oi": 53847086.0
+        },
+        {
+            "time": 1784631837.7734544,
+            "oi": 53972287.0
+        },
+        {
+            "time": 1784632007.266348,
+            "oi": 53984421.0
+        },
+        {
+            "time": 1784632311.1667457,
+            "oi": 53982360.0
+        },
+        {
+            "time": 1784633663.262833,
+            "oi": 54257244.0
+        },
+        {
+            "time": 1784635510.2650533,
+            "oi": 54578769.0
+        }
+    ],
+    "TUTUSDT": [
+        {
+            "time": 1784632098.6225743,
+            "oi": 248421796.0
+        },
+        {
+            "time": 1784632307.0526085,
+            "oi": 248462840.0
+        },
+        {
+            "time": 1784632361.7263923,
+            "oi": 248451673.0
+        },
+        {
+            "time": 1784632627.0103905,
+            "oi": 248957579.0
+        },
+        {
+            "time": 1784633652.22394,
+            "oi": 248932966.0
+        },
+        {
+            "time": 1784635489.0321605,
+            "oi": 250786159.0
+        }
+    ],
+    "BUSDT": [
+        {
+            "time": 1784632357.7604408,
+            "oi": 70646458.0
+        },
+        {
+            "time": 1784632616.3151784,
+            "oi": 70878085.0
+        }
+    ],
+    "BULLAUSDT": [
+        {
+            "time": 1784633669.444842,
+            "oi": 834142882.0
+        }
+    ],
+    "UBUSDT": [
+        {
+            "time": 1784635517.3500488,
+            "oi": 68505580.0
+        }
+    ]
+}
+============================================================
+FILE: old_v6_backup\confirmation.py
+SIZE: 6038 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER AI V6
+# SMART REVERSAL CONFIRMATION ENGINE
+# PUMP / DUMP REVERSAL LOGIC
+# ============================================================
+
+
+def confirm_reversal(df, signal):
+
+
+    result = {
+
+        "confirmed": False,
+
+        "score": 0,
+
+        "reasons": []
+
+    }
+
+
+
+    if df is None or len(df) < 30:
+
+        return result
+
+
+
+    try:
+
+
+        current = df.iloc[-1]
+
+        previous = df.iloc[-2]
+
+
+
+        close = float(
+            current["close"]
+        )
+
+
+        open_price = float(
+            current["open"]
+        )
+
+
+        high = float(
+            current["high"]
+        )
+
+
+        low = float(
+            current["low"]
+        )
+
+
+        volume = float(
+            current["volume"]
+        )
+
+
+
+        prev_close = float(
+            previous["close"]
+        )
+
+
+
+
+        # ==============================
+        # EMA
+        # ==============================
+
+
+        ema20 = (
+
+            df["close"]
+
+            .ewm(span=20)
+
+            .mean()
+
+            .iloc[-1]
+
+        )
+
+
+
+        ema50 = (
+
+            df["close"]
+
+            .ewm(span=50)
+
+            .mean()
+
+            .iloc[-1]
+
+        )
+
+
+
+
+        # ==============================
+        # RSI
+        # ==============================
+
+
+        delta = df["close"].diff()
+
+
+        gain = delta.clip(
+            lower=0
+        )
+
+
+        loss = -delta.clip(
+            upper=0
+        )
+
+
+        avg_gain = (
+            gain
+            .rolling(14)
+            .mean()
+        )
+
+
+        avg_loss = (
+            loss
+            .rolling(14)
+            .mean()
+        )
+
+
+        rs = avg_gain / avg_loss.replace(
+            0,
+            1
+        )
+
+
+        rsi = (
+
+            100 -
+            (100 / (1 + rs))
+
+        ).iloc[-1]
+
+
+
+
+        # ==============================
+        # VOLUME
+        # ==============================
+
+
+        avg_volume = (
+
+            df["volume"]
+
+            .rolling(20)
+
+            .mean()
+
+            .iloc[-1]
+
+        )
+
+
+        volume_ratio = (
+
+            volume / avg_volume
+
+            if avg_volume
+
+            else 1
+
+        )
+
+
+
+
+        # ==============================
+        # CANDLE STRUCTURE
+        # ==============================
+
+
+        candle_body = abs(
+            close - open_price
+        )
+
+
+        upper_wick = high - max(
+            close,
+            open_price
+        )
+
+
+        lower_wick = min(
+            close,
+            open_price
+        ) - low
+
+
+
+        # =====================================================
+        # SHORT REVERSAL
+        # =====================================================
+
+
+        if signal == "SHORT":
+
+
+
+            # RSI cooling
+
+            if rsi < 75:
+
+                result["score"] += 15
+
+                result["reasons"].append(
+                    "RSI Cooling"
+                )
+
+
+
+            # price rejected from top
+
+            if upper_wick > candle_body:
+
+                result["score"] += 20
+
+                result["reasons"].append(
+                    "Bearish Rejection Candle"
+                )
+
+
+
+            # EMA weakness
+
+            if close < ema20:
+
+                result["score"] += 20
+
+                result["reasons"].append(
+                    "EMA20 Breakdown"
+                )
+
+
+
+            # volume exhaustion
+
+            if volume_ratio < 1.2:
+
+                result["score"] += 15
+
+                result["reasons"].append(
+                    "Volume Exhaustion"
+                )
+
+
+
+            # bearish trend
+
+            if ema20 < ema50:
+
+                result["score"] += 15
+
+                result["reasons"].append(
+                    "Bearish Structure"
+                )
+
+
+
+            # previous candle failed
+
+            if close < prev_close:
+
+                result["score"] += 15
+
+                result["reasons"].append(
+                    "Momentum Shift"
+                )
+
+
+
+
+
+        # =====================================================
+        # LONG REVERSAL
+        # =====================================================
+
+
+        elif signal == "LONG":
+
+
+
+            if rsi > 25:
+
+                result["score"] += 15
+
+                result["reasons"].append(
+                    "RSI Recovery"
+                )
+
+
+
+            if lower_wick > candle_body:
+
+                result["score"] += 20
+
+                result["reasons"].append(
+                    "Bullish Rejection Candle"
+                )
+
+
+
+            if close > ema20:
+
+                result["score"] += 20
+
+                result["reasons"].append(
+                    "EMA20 Recovery"
+                )
+
+
+
+            if volume_ratio < 1.2:
+
+                result["score"] += 15
+
+                result["reasons"].append(
+                    "Selling Pressure Reduced"
+                )
+
+
+
+            if ema20 > ema50:
+
+                result["score"] += 15
+
+                result["reasons"].append(
+                    "Bullish Structure"
+                )
+
+
+
+            if close > prev_close:
+
+                result["score"] += 15
+
+                result["reasons"].append(
+                    "Momentum Shift"
+                )
+
+
+
+
+
+        # ==============================
+        # LIMIT SCORE
+        # ==============================
+
+
+        if result["score"] > 100:
+
+            result["score"] = 100
+
+
+
+
+        if result["score"] >= 50:
+
+            result["confirmed"] = True
+
+
+
+
+        return result
+
+
+
+
+    except Exception as e:
+
+
+        print(
+            "CONFIRMATION ERROR:",
+            e
+        )
+
+
+        return result
+============================================================
+FILE: old_v6_backup\direction.py
+SIZE: 1635 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER AI V2
+# DIRECTION ENGINE V1
+# PUMP / DUMP LOGIC
+# ============================================================
+
+
+
+def detect_direction(candidate):
+
+
+    result = {
+
+
+        "side": "NEUTRAL",
+
+
+        "type": candidate.get(
+            "type",
+            ""
+        ),
+
+
+        "bonus": 0,
+
+
+        "reason": []
+
+    }
+
+
+
+    change = candidate.get(
+        "change",
+        0
+    )
+
+
+
+    # ========================================================
+    # PUMP -> SHORT HUNT
+    # ========================================================
+
+
+    if candidate.get("type") == "PUMP":
+
+
+        result["side"] = "SHORT"
+
+
+
+        result["bonus"] += 15
+
+
+
+        result["reason"].append(
+
+            "Strong Pump Reversal Candidate"
+
+        )
+
+
+
+        if change > 50:
+
+
+            result["bonus"] += 10
+
+
+            result["reason"].append(
+
+                "Extreme Pump Extension"
+
+            )
+
+
+
+    # ========================================================
+    # DUMP -> LONG HUNT
+    # ========================================================
+
+
+    elif candidate.get("type") == "DUMP":
+
+
+        result["side"] = "LONG"
+
+
+
+        result["bonus"] += 15
+
+
+
+        result["reason"].append(
+
+            "Strong Dump Recovery Candidate"
+
+        )
+
+
+
+        if change < -30:
+
+
+            result["bonus"] += 10
+
+
+            result["reason"].append(
+
+                "Extreme Dump Extension"
+
+            )
+
+
+
+
+    return result
+============================================================
+FILE: old_v6_backup\risk.py
+SIZE: 4293 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER AI V3
+# SMART RISK ENGINE V2
+# ATR STYLE TRADE PLAN
+# ============================================================
+
+
+def calculate_risk_reward(signal, probability, price=None, atr=None):
+
+
+    if price is None:
+
+        price = 1
+
+
+
+    if atr is None:
+
+        atr = price * 0.01
+
+
+
+
+
+    # ========================================================
+    # LONG
+    # ========================================================
+
+
+    if signal == "LONG":
+
+
+
+        if probability >= 85:
+
+
+            stop_distance = atr * 2.5
+
+            tp1_distance = atr * 4
+
+            tp2_distance = atr * 7
+
+
+
+        elif probability >= 70:
+
+
+            stop_distance = atr * 2
+
+            tp1_distance = atr * 3
+
+            tp2_distance = atr * 5
+
+
+
+        else:
+
+
+            stop_distance = atr * 1.5
+
+            tp1_distance = atr * 2
+
+            tp2_distance = atr * 3
+
+
+
+
+
+        return {
+
+
+            "entry": round(price, 8),
+
+
+            "stop_loss":
+                round(price - stop_distance, 8),
+
+
+            "tp1":
+                round(price + tp1_distance, 8),
+
+
+            "tp2":
+                round(price + tp2_distance, 8),
+
+
+            "risk_reward":
+                "1:3"
+
+
+        }
+
+
+
+
+
+    # ========================================================
+    # SHORT
+    # ========================================================
+
+
+    elif signal == "SHORT":
+
+
+
+        if probability >= 85:
+
+
+            stop_distance = atr * 2.5
+
+            tp1_distance = atr * 4
+
+            tp2_distance = atr * 7
+
+
+
+        elif probability >= 70:
+
+
+            stop_distance = atr * 2
+
+            tp1_distance = atr * 3
+
+            tp2_distance = atr * 5
+
+
+
+        else:
+
+
+            stop_distance = atr * 1.5
+
+            tp1_distance = atr * 2
+
+            tp2_distance = atr * 3
+
+
+
+
+
+        return {
+
+
+            "entry": round(price, 8),
+
+
+            "stop_loss":
+                round(price + stop_distance, 8),
+
+
+            "tp1":
+                round(price - tp1_distance, 8),
+
+
+            "tp2":
+                round(price - tp2_distance, 8),
+
+
+            "risk_reward":
+                "1:3"
+
+
+        }
+
+
+
+
+
+    return None
+
+
+
+
+
+
+
+# ============================================================
+# FINAL SIGNAL ENGINE
+# ============================================================
+
+
+def final_signal(data):
+
+
+    long_prob = data.get(
+        "long_probability",
+        0
+    )
+
+
+    short_prob = data.get(
+        "short_probability",
+        0
+    )
+
+
+
+    if long_prob > short_prob:
+
+
+        signal = "LONG"
+
+        score = long_prob
+
+        reason = data.get(
+            "long_reasons",
+            []
+        )
+
+
+
+    else:
+
+
+        signal = "SHORT"
+
+        score = short_prob
+
+        reason = data.get(
+            "short_reasons",
+            []
+        )
+
+
+
+
+    if score >= 85:
+
+
+        quality = "ðŸ”¥ SNIPER SETUP"
+
+
+
+    elif score >= 70:
+
+
+        quality = "âš¡ HIGH QUALITY"
+
+
+
+    elif score >= 55:
+
+
+        quality = "WATCHLIST"
+
+
+
+    else:
+
+
+        quality = "EARLY SETUP"
+
+
+
+
+
+    return {
+
+
+        "signal": signal,
+
+
+        "score": score,
+
+
+        "quality": quality,
+
+
+        "reason": reason
+
+
+    }
+
+
+
+
+
+
+
+# ============================================================
+# COMPATIBILITY TRADE PLAN
+# ============================================================
+
+
+def create_trade_plan(signal):
+
+
+
+    if signal == "LONG":
+
+
+
+        return {
+
+
+            "side": "LONG",
+
+
+            "entry": "MARKET",
+
+
+            "stop_loss": "-ATR",
+
+
+            "take_profit_1": "+ATR x4",
+
+
+            "take_profit_2": "+ATR x7",
+
+
+        }
+
+
+
+
+    elif signal == "SHORT":
+
+
+
+        return {
+
+
+            "side": "SHORT",
+
+
+            "entry": "MARKET",
+
+
+            "stop_loss": "+ATR",
+
+
+            "take_profit_1": "-ATR x4",
+
+
+            "take_profit_2": "-ATR x7",
+
+
+        }
+
+
+
+
+    return None
+============================================================
+FILE: old_v6_backup\strategy.py
+SIZE: 3596 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER AI V2
+# STRATEGY ENGINE V8
+# WITH MARKET CONTEXT
+# ============================================================
+
+
+from probability import (
+    calculate_probability,
+    get_signal
+)
+
+
+from context import (
+    analyze_market_context
+)
+
+
+
+# ============================================================
+# Analyze Symbol
+# ============================================================
+
+
+def analyze_symbol(
+    symbol,
+    indicators,
+    market_data=None,
+    df=None
+):
+
+
+    # --------------------------------------------------------
+    # Market Context Analysis
+    # --------------------------------------------------------
+
+    if df is not None:
+
+
+        context = an

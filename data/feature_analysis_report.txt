@@ -1,0 +1,66 @@
+======================================================================
+MEMEHUNTER V8.9 - FEATURE STATISTICAL ANALYSIS
+Generated: 2026-08-21 16:12:36
+======================================================================
+
+Total Signals Analyzed: 9
+Win Rate: 44.4%
+
+----------------------------------------------------------------------
+FEATURE EFFECTIVENESS RANKING (HIGH TO LOW)
+----------------------------------------------------------------------
+
+1. liquidation_side
+   Description: سمت فشار لیکوییدیشن
+   Weight: 100.0
+   Best Category: SHORT
+   Best Win Rate: 100.0%
+
+2. smart_money_direction
+   Description: جهت Smart Money
+   Weight: 33.3
+   Best Category: CONFLICT
+   Best Win Rate: 66.7%
+
+3. market_structure
+   Description: ساختار بازار (BULLISH/BEARISH)
+   Weight: 20.0
+   Best Category: BEARISH
+   Best Win Rate: 60.0%
+
+4. oi_relationship
+   Description: رابطه OI/Volume (STRONG/WEAK)
+   Weight: 0.0
+   Best Category: STRONG
+   Best Win Rate: 44.4%
+
+5. order_block
+   Description: وجود Order Block
+   Weight: 0.0
+   Best Category: PRESENT
+   Best Win Rate: 44.4%
+
+6. fvg
+   Description: وجود FVG
+   Weight: 0.0
+   Best Category: PRESENT
+   Best Win Rate: 44.4%
+
+----------------------------------------------------------------------
+RECOMMENDATIONS
+----------------------------------------------------------------------
+
+✅ KEEP (High Impact):
+   - liquidation_side
+   - smart_money_direction
+
+⚠️ REVIEW (Medium Impact):
+   - market_structure
+
+❌ REMOVE (Low Impact):
+   - oi_relationship
+   - order_block
+   - fvg
+
+======================================================================
+END OF REPORT

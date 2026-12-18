@@ -1,0 +1,5409 @@
+python-312.pyc
+|           smart_money_filter.cpython-312.pyc
+|           smart_money_quality.cpython-312.pyc
+|           trade_formatter.cpython-312.pyc
+|           v8_engine.cpython-312.pyc
+|           vote_collector.cpython-312.pyc
+|           __init__.cpython-312.pyc
+|           
++---tests
+|   |   smart_money_batch_test.py
+|   |   smart_money_integration_test.py
+|   |   smart_money_pipeline_test.py
+|   |   smart_money_test.py
+|   |   smart_money_vote_test.py
+|   |   test_ai_adapter.py
+|   |   test_ai_logger.py
+|   |   test_ai_manager.py
+|   |   test_ollama_ai.py
+|   |   test_v75_ai_pipeline.py
+|   |   test_v75_pipeline.py
+|   |   top100_smart_money_test.py
+|   |   
+|   \---__pycache__
+|           smart_money_pipeline_test.cpython-312.pyc
+|           
+\---__pycache__
+        ai_score.cpython-312.pyc
+        btc_filter.cpython-312.pyc
+        config.cpython-312.pyc
+        confirmation.cpython-312.pyc
+        context.cpython-312.pyc
+        direction.cpython-312.pyc
+        exhaustion.cpython-312.pyc
+        filter.cpython-312.pyc
+        history.cpython-312.pyc
+        indicators.cpython-312.pyc
+        liquidation.cpython-312.pyc
+        live_scanner_v7.cpython-312.pyc
+        logger.cpython-312.pyc
+        main.cpython-312.pyc
+        main_v6.cpython-312.pyc
+        main_v75.cpython-312.pyc
+        meme_engine.cpython-312.pyc
+        momentum.cpython-312.pyc
+        probability.cpython-312.pyc
+        risk.cpython-312.pyc
+        scanner.cpython-312.pyc
+        signal_sender.cpython-312.pyc
+        strategy.cpython-312.pyc
+        telegram_bot.cpython-312.pyc
+        v75_pipeline.cpython-312.pyc
+        whale.cpython-312.pyc
+        
+
+============================================================
+FILE: scanner.py
+SIZE: 2451 bytes
+============================================================
+# ============================================================
+# MemeHunter V7.5
+# Market Scanner
+# Binance Futures
+# ============================================================
+
+
+from api.futures_scanner import (
+    get_top_gainers,
+    get_top_losers
+)
+
+
+
+# ============================================================
+# Filter
+# ============================================================
+
+
+BLACKLIST = [
+
+    "BTCUSDT",
+    "ETHUSDT",
+    "BNBUSDT",
+    "SOLUSDT",
+    "USDCUSDT"
+
+]
+
+
+
+# ============================================================
+# Candidate Filter
+# ============================================================
+
+
+def fast_filter(item):
+
+
+    symbol = item.get(
+
+        "symbol",
+
+        ""
+
+    )
+
+
+    if symbol in BLACKLIST:
+
+        return False
+
+
+
+    change = item.get(
+
+        "change",
+
+        0
+
+    )
+
+
+
+    if abs(change) < 5:
+
+        return False
+
+
+
+    return True
+
+
+
+
+
+# ============================================================
+# Market Scanner
+# ============================================================
+
+
+def scan_market():
+
+
+
+    print()
+
+    print(
+
+        "ðŸ”¥ MEMEHUNTER V7.5 MARKET SCANNER"
+
+    )
+
+    print(
+
+        "=" * 60
+
+    )
+
+
+
+    candidates = []
+
+
+
+    gainers = get_top_gainers(
+
+        50
+
+    )
+
+
+    losers = get_top_losers(
+
+        50
+
+    )
+
+
+
+    raw_count = len(gainers) + len(losers)
+
+
+
+    print(
+
+        "Raw Candidates:",
+
+        raw_count
+
+    )
+
+
+
+
+
+    for item in gainers:
+
+
+        item["type"] = "PUMP"
+
+
+        if fast_filter(item):
+
+
+            candidates.append(item)
+
+
+
+
+    for item in losers:
+
+
+        item["type"] = "DUMP"
+
+
+        if fast_filter(item):
+
+
+            candidates.append(item)
+
+
+
+
+
+
+    # remove duplicates
+
+    final = []
+
+    seen = set()
+
+
+
+    for item in candidates:
+
+
+        symbol = item["symbol"]
+
+
+        if symbol not in seen:
+
+
+            final.append(item)
+
+            seen.add(symbol)
+
+
+
+
+
+
+    print()
+
+    print(
+
+        "Final Candidates:",
+
+        len(final)
+
+    )
+
+
+
+    for item in final[:20]:
+
+
+        print(
+
+            item["symbol"],
+
+            "|",
+
+            item["type"],
+
+            "|",
+
+            item["change"],
+
+            "%"
+
+        )
+
+
+
+    return final
+============================================================
+FILE: scanner_engine.py
+SIZE: 5234 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7
+# AUTO SCANNER ENGINE
+#
+# TOP 50 GAINERS + TOP 50 LOSERS
+# PARALLEL ENGINE
+# TELEGRAM ALERT
+# SIGNAL MEMORY
+# LOGGER SYSTEM
+# ============================================================
+
+
+import time
+
+
+
+from api.top_movers import get_candidates
+
+
+from scanners_v7.parallel_scanner import run_parallel_scan
+
+
+from scanners_v7.signal_formatter import format_signal_message
+
+
+from scanners_v7.signal_memory import is_new_signal
+
+
+from telegram_bot import send_telegram
+
+
+from logger import (
+    log_info,
+    log_error,
+    log_signal,
+    log_telegram
+)
+
+
+from config import MIN_SIGNAL_SCORE
+
+
+
+
+
+SCAN_INTERVAL = 30 * 60
+
+
+
+
+
+def print_header():
+
+
+    print("\n")
+
+    print("=" * 60)
+
+    print("ðŸ”¥ MEMEHUNTER V7 AUTO SCANNER")
+
+    print("ðŸ”¥ TOP 50 GAINERS + TOP 50 LOSERS")
+
+    print("ðŸ”¥ PARALLEL ENGINE")
+
+    print("ðŸ”¥ TELEGRAM ENABLED")
+
+    print("ðŸ”¥ LOGGER ENABLED")
+
+    print("=" * 60)
+
+
+
+
+
+def send_signal_alert(signal):
+
+
+    try:
+
+
+
+        if not is_new_signal(
+
+            signal["symbol"],
+
+            signal["signal"],
+
+            signal["probability"]
+
+        ):
+
+
+            print(
+
+                "â­ DUPLICATE SIGNAL:",
+
+                signal["symbol"]
+
+            )
+
+
+            log_info(
+
+                f"DUPLICATE SKIPPED | {signal['symbol']}"
+
+            )
+
+
+            return
+
+
+
+
+
+        message = format_signal_message(
+
+            signal
+
+        )
+
+
+
+        result = send_telegram(
+
+            message
+
+        )
+
+
+
+        if result:
+
+
+
+            print(
+
+                "ðŸ“© TELEGRAM SENT:",
+
+                signal["symbol"]
+
+            )
+
+
+            log_telegram(
+
+                signal["symbol"],
+
+                "SENT"
+
+            )
+
+
+
+        else:
+
+
+            log_telegram(
+
+                signal["symbol"],
+
+                "FAILED"
+
+            )
+
+
+
+    except Exception as e:
+
+
+
+        print(
+
+            "TELEGRAM ERROR:",
+
+            e
+
+        )
+
+
+        log_error(
+
+            f"Telegram error {e}"
+
+        )
+
+
+
+
+
+
+
+def run_scan():
+
+
+
+    log_info(
+
+        "========== SCAN START =========="
+
+    )
+
+
+    print_header()
+
+
+
+
+
+    try:
+
+
+        candidates = get_candidates()
+
+
+
+        log_info(
+
+            f"CANDIDATES | {len(candidates)}"
+
+        )
+
+
+
+    except Exception as e:
+
+
+
+        log_error(
+
+            f"Candidate error {e}"
+
+        )
+
+        return
+
+
+
+
+
+
+    symbols = []
+
+
+
+    for item in candidates:
+
+
+        symbols.append(
+
+            item["symbol"]
+
+        )
+
+
+
+
+
+    print()
+
+    print(
+
+        "Scanning Symbols:",
+
+        len(symbols)
+
+    )
+
+
+
+
+
+    results = run_parallel_scan(
+
+        symbols
+
+    )
+
+
+
+
+
+    strong_signals = []
+
+
+
+
+    for result in results:
+
+
+
+        probability = result.get(
+
+            "probability",
+
+            0
+
+        )
+
+
+
+        if probability >= MIN_SIGNAL_SCORE:
+
+
+            strong_signals.append(
+
+                result
+
+            )
+
+
+
+
+
+
+    print("\n")
+
+    print("=" * 60)
+
+    print(
+
+        "ðŸ”¥ STRONG SIGNALS:",
+
+        len(strong_signals)
+
+    )
+
+    print("=" * 60)
+
+
+
+
+
+    log_info(
+
+        f"STRONG SIGNALS | {len(strong_signals)}"
+
+    )
+
+
+
+
+
+
+
+    for signal in strong_signals:
+
+
+
+        print("\n")
+
+        print(
+
+            "ðŸ”¥",
+
+            signal["symbol"]
+
+        )
+
+
+        print(
+
+            "SIDE:",
+
+            signal["signal"]
+
+        )
+
+
+        print(
+
+            "Probability:",
+
+            signal["probability"],
+
+            "%"
+
+        )
+
+
+        print(
+
+            "Status:",
+
+            signal["level"]
+
+        )
+
+
+
+        print(
+
+            "Reasons:"
+
+        )
+
+
+
+        for reason in signal["reasons"]:
+
+
+            print(
+
+                "âœ”",
+
+                reason
+
+            )
+
+
+
+        print(
+
+            "Entry:",
+
+            signal["entry"]
+
+        )
+
+
+        print(
+
+            "SL:",
+
+            signal["stop_loss"]
+
+        )
+
+
+        print(
+
+            "TP1:",
+
+            signal["tp1"]
+
+        )
+
+
+        print(
+
+            "TP2:",
+
+            signal["tp2"]
+
+        )
+
+
+
+        log_signal(
+
+            signal
+
+        )
+
+
+
+        send_signal_alert(
+
+            signal
+
+        )
+
+
+
+
+
+
+def main():
+
+
+    while True:
+
+
+
+        try:
+
+
+            run_scan()
+
+
+
+        except Exception as e:
+
+
+
+            print(
+
+                "SCANNER ERROR:",
+
+                e
+
+            )
+
+
+            log_error(
+
+                f"Scanner error {e}"
+
+            )
+
+
+
+
+        print()
+
+
+        print(
+
+            "â³ Next scan in 30 minutes..."
+
+        )
+
+
+
+        time.sleep(
+
+            SCAN_INTERVAL
+
+        )
+
+
+
+
+
+
+if __name__ == "__main__":
+
+
+    main()
+============================================================
+FILE: scanners_v7\confidence_filter.py
+SIZE: 915 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7
+# CONFIDENCE FILTER
+#
+# Converts score into signal quality
+#
+# ============================================================
+
+
+def evaluate_confidence(
+        score,
+        side,
+        reasons
+):
+
+
+    status = "IGNORE"
+
+
+    # ===============================
+    # STRONG SIGNAL
+    # ===============================
+
+    if score >= 40:
+
+        status = "STRONG"
+
+
+
+    # ===============================
+    # WATCH LIST
+    # ===============================
+
+    elif score >= 25:
+
+        status = "WATCH"
+
+
+
+    # ===============================
+    # IGNORE
+    # ===============================
+
+    else:
+
+        status = "IGNORE"
+
+
+
+    return {
+
+
+        "side": side,
+
+
+        "score": score,
+
+
+        "status": status,
+
+
+        "reasons": reasons
+
+    }
+============================================================
+FILE: scanners_v7\derivatives_engine.py
+SIZE: 4311 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7
+# DERIVATIVES AI ENGINE
+#
+# Funding + Open Interest + Volume Spike
+# ============================================================
+
+
+from api.funding import get_funding_rate
+from api.open_interest import get_oi_change
+from api.volume_spike import get_volume_spike
+
+
+
+def calculate_derivatives_score(symbol):
+
+
+    long_score = 0
+    short_score = 0
+
+
+    long_reasons = []
+    short_reasons = []
+
+
+
+    # ========================================================
+    # FETCH DATA
+    # ========================================================
+
+
+    try:
+
+        funding = get_funding_rate(symbol)
+
+    except:
+
+        funding = 0
+
+
+
+    try:
+
+        oi_change = get_oi_change(symbol)
+
+    except:
+
+        oi_change = 0
+
+
+
+    try:
+
+        volume_data = get_volume_spike(symbol)
+
+        volume_score = volume_data.get(
+            "score",
+            0
+        )
+
+        volume_spike = volume_data.get(
+            "spike",
+            0
+        )
+
+
+    except:
+
+        volume_score = 0
+        volume_spike = 0
+
+
+
+    # ========================================================
+    # FUNDING ANALYSIS
+    # ========================================================
+
+
+    if funding >= 0.03:
+
+
+        short_score += 10
+
+        short_reasons.append(
+            "Extreme Positive Funding"
+        )
+
+
+    elif funding >= 0.015:
+
+
+        short_score += 5
+
+        short_reasons.append(
+            "Positive Funding Crowd"
+        )
+
+
+
+    elif funding <= -0.03:
+
+
+        long_score += 10
+
+        long_reasons.append(
+            "Extreme Negative Funding"
+        )
+
+
+    elif funding <= -0.015:
+
+
+        long_score += 5
+
+        long_reasons.append(
+            "Negative Funding Crowd"
+        )
+
+
+
+    # ========================================================
+    # OPEN INTEREST ANALYSIS
+    # ========================================================
+
+
+    if oi_change >= 15:
+
+
+        short_score += 10
+
+        short_reasons.append(
+            "OI Expansion"
+        )
+
+
+    elif oi_change >= 8:
+
+
+        short_score += 5
+
+        short_reasons.append(
+            "OI Rising"
+        )
+
+
+    elif oi_change <= -15:
+
+
+        long_score += 10
+
+        long_reasons.append(
+            "OI Capitulation"
+        )
+
+
+
+    # ========================================================
+    # VOLUME SPIKE ANALYSIS
+    # ========================================================
+
+
+    if volume_spike >= 5:
+
+
+        long_score += 10
+
+        short_score += 10
+
+
+        long_reasons.append(
+            "Whale Volume Spike"
+        )
+
+        short_reasons.append(
+            "Whale Volume Spike"
+        )
+
+
+
+    elif volume_spike >= 3:
+
+
+        long_score += 7
+
+        short_score += 7
+
+
+        long_reasons.append(
+            "Strong Volume Spike"
+        )
+
+        short_reasons.append(
+            "Strong Volume Spike"
+        )
+
+
+
+    elif volume_spike >= 2:
+
+
+        long_score += 4
+
+        short_score += 4
+
+
+        long_reasons.append(
+            "Volume Increase"
+        )
+
+        short_reasons.append(
+            "Volume Increase"
+        )
+
+
+
+    # ========================================================
+    # FINAL RESULT
+    # ========================================================
+
+
+    return {
+
+
+        "symbol":
+            symbol,
+
+
+        "funding":
+            round(
+                funding,
+                6
+            ),
+
+
+        "oi_change":
+            round(
+                oi_change,
+                2
+            ),
+
+
+        "volume_spike":
+            round(
+                volume_spike,
+                2
+            ),
+
+
+        "volume_score":
+            volume_score,
+
+
+        "long_score":
+            min(
+                long_score,
+                30
+            ),
+
+
+        "short_score":
+            min(
+                short_score,
+                30
+            ),
+
+
+        "long_reasons":
+            long_reasons,
+
+
+        "short_reasons":
+            short_reasons
+
+    }
+============================================================
+FILE: scanners_v7\entry_engine.py
+SIZE: 8995 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7.4
+# SMART ENTRY ENGINE
+# PART 1 / 4
+# ============================================================
+
+from statistics import mean
+
+
+# ============================================================
+# ATR
+# ============================================================
+
+def calculate_atr(klines):
+
+    if not klines:
+        return 0
+
+    trs = []
+
+    previous_close = None
+
+    for candle in klines:
+
+        high = float(candle["high"])
+        low = float(candle["low"])
+        close = float(candle["close"])
+
+        if previous_close is None:
+
+            tr = high - low
+
+        else:
+
+            tr = max(
+
+                high - low,
+
+                abs(high - previous_close),
+
+                abs(low - previous_close)
+
+            )
+
+        trs.append(tr)
+
+        previous_close = close
+
+    if not trs:
+        return 0
+
+    return mean(trs)
+
+
+# ============================================================
+# CURRENT PRICE
+# ============================================================
+
+def current_price(klines):
+
+    if not klines:
+        return 0
+
+    return float(klines[-1]["close"])
+
+
+# ============================================================
+# SWING HIGH
+# ============================================================
+
+def swing_high(klines):
+
+    if not klines:
+        return 0
+
+    return max(
+
+        float(c["high"])
+
+        for c in klines
+
+    )
+
+
+# ============================================================
+# SWING LOW
+# ============================================================
+
+def swing_low(klines):
+
+    if not klines:
+        return 0
+
+    return min(
+
+        float(c["low"])
+
+        for c in klines
+
+    )
+
+
+# ============================================================
+# RESISTANCE
+# ============================================================
+
+def resistance(klines):
+
+    return swing_high(klines)
+
+
+# ============================================================
+# SUPPORT
+# ============================================================
+
+def support(klines):
+
+    return swing_low(klines)
+# ============================================================
+# MEMEHUNTER V7.4
+# SMART ENTRY ENGINE
+# PART 2 / 4
+# ============================================================
+
+
+# ============================================================
+# MARKET STRUCTURE
+# ============================================================
+
+def market_structure(klines):
+
+    if len(klines) < 10:
+
+        return "NO DATA"
+
+    closes = [
+
+        float(c["close"])
+
+        for c in klines
+
+    ]
+
+    ema_fast = mean(closes[-5:])
+
+    ema_slow = mean(closes[-10:])
+
+    if ema_fast > ema_slow:
+
+        return "UPTREND"
+
+    elif ema_fast < ema_slow:
+
+        return "DOWNTREND"
+
+    return "RANGE"
+
+
+# ============================================================
+# ENTRY ZONE
+# ============================================================
+
+def build_entry_zone(
+
+    side,
+
+    support_price,
+
+    resistance_price,
+
+    atr
+
+):
+
+    if side == "SHORT":
+
+        high = resistance_price
+
+        low = resistance_price - atr * 0.50
+
+    else:
+
+        low = support_price
+
+        high = support_price + atr * 0.50
+
+    # Ø¬Ù„ÙˆÚ¯ÛŒØ±ÛŒ Ø§Ø² Ø¨Ø±Ø¹Ú©Ø³ Ø´Ø¯Ù† Ù…Ø­Ø¯ÙˆØ¯Ù‡
+    if low > high:
+
+        low, high = high, low
+
+    return {
+
+        "low": round(low, 8),
+
+        "high": round(high, 8)
+
+    }
+
+
+# ============================================================
+# DISTANCE TO RESISTANCE
+# ============================================================
+
+def distance_to_resistance(
+
+    price,
+
+    resistance_price
+
+):
+
+    if resistance_price == 0:
+
+        return 999
+
+    return abs(
+
+        resistance_price - price
+
+    )
+
+
+# ============================================================
+# DISTANCE TO SUPPORT
+# ============================================================
+
+def distance_to_support(
+
+    price,
+
+    support_price
+
+):
+
+    if support_price == 0:
+
+        return 999
+
+    return abs(
+
+        price - support_price
+
+    )
+# ============================================================
+# MEMEHUNTER V7.4
+# SMART ENTRY ENGINE
+# PART 3 / 4
+# ============================================================
+
+
+# ============================================================
+# ENTRY CONFIRMATION
+# ============================================================
+
+def evaluate_entry(
+
+    side,
+
+    current,
+
+    support_price,
+
+    resistance_price,
+
+    atr,
+
+    structure
+
+):
+
+    confirmed = False
+
+    quality = "LOW"
+
+    confirm_reason = None
+
+    reject_reason = None
+
+
+    # --------------------------------------------------------
+    # SHORT
+    # --------------------------------------------------------
+
+    if side == "SHORT":
+
+        distance = resistance_price - current
+
+        if distance < 0:
+
+            reject_reason = "Already above resistance"
+
+        elif distance <= atr * 0.50:
+
+            if structure == "DOWNTREND":
+
+                confirmed = True
+
+                quality = "HIGH"
+
+                confirm_reason = "Retest resistance confirmed"
+
+            else:
+
+                quality = "MEDIUM"
+
+                reject_reason = "Trend not bearish"
+
+        elif distance <= atr:
+
+            quality = "MEDIUM"
+
+            reject_reason = "Far from resistance"
+
+        else:
+
+            quality = "LOW"
+
+            reject_reason = "Price too far from resistance"
+
+
+    # --------------------------------------------------------
+    # LONG
+    # --------------------------------------------------------
+
+    else:
+
+        distance = current - support_price
+
+        if distance < 0:
+
+            reject_reason = "Already below support"
+
+        elif distance <= atr * 0.50:
+
+            if structure == "UPTREND":
+
+                confirmed = True
+
+                quality = "HIGH"
+
+                confirm_reason = "Retest support confirmed"
+
+            else:
+
+                quality = "MEDIUM"
+
+                reject_reason = "Trend not bullish"
+
+        elif distance <= atr:
+
+            quality = "MEDIUM"
+
+            reject_reason = "Far from support"
+
+        else:
+
+            quality = "LOW"
+
+            reject_reason = "Price too far from support"
+
+
+    return {
+
+        "confirmed": confirmed,
+
+        "entry_quality": quality,
+
+        "confirm_reason": confirm_reason,
+
+        "reject_reason": reject_reason
+
+    }
+# ============================================================
+# MEMEHUNTER V7.4
+# SMART ENTRY ENGINE
+# PART 4 / 4
+# ============================================================
+
+
+def calculate_entry_plan(
+
+    symbol,
+
+    side,
+
+    klines
+
+):
+
+    # --------------------------------------------------------
+    # NO DATA
+    # --------------------------------------------------------
+
+    if not klines:
+
+        return {
+
+            "symbol": symbol,
+
+            "side": side,
+
+            "entry_zone": {
+
+                "low": 0,
+
+                "high": 0
+
+            },
+
+            "current_price": 0,
+
+            "support": 0,
+
+            "resistance": 0,
+
+            "atr": 0,
+
+            "market_structure": "NO DATA",
+
+            "confirmed": False,
+
+            "confirm_reason": None,
+
+            "reject_reason": "No Kline Data",
+
+            "entry_quality": "LOW"
+
+        }
+
+
+    # --------------------------------------------------------
+    # CALCULATIONS
+    # --------------------------------------------------------
+
+    price = current_price(klines)
+
+    atr = calculate_atr(klines)
+
+    sup = support(klines)
+
+    res = resistance(klines)
+
+    structure = market_structure(klines)
+
+    zone = build_entry_zone(
+
+        side,
+
+        sup,
+
+        res,
+
+        atr
+
+    )
+
+    evaluation = evaluate_entry(
+
+        side,
+
+        price,
+
+        sup,
+
+        res,
+
+        atr,
+
+        structure
+
+    )
+
+
+    # --------------------------------------------------------
+    # RESULT
+    # --------------------------------------------------------
+
+    return {
+
+        "symbol": symbol,
+
+        "side": side,
+
+        "entry_zone": zone,
+
+        "current_price": round(price, 8),
+
+        "support": round(sup, 8),
+
+        "resistance": round(res, 8),
+
+        "atr": round(atr, 8),
+
+        "market_structure": structure,
+
+        "confirmed": evaluation["confirmed"],
+
+        "confirm_reason": evaluation["confirm_reason"],
+
+        "reject_reason": evaluation["reject_reason"],
+
+        "entry_quality": evaluation["entry_quality"]
+
+    }
+============================================================
+FILE: scanners_v7\final_engine.py
+SIZE: 7652 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7
+# FINAL ENGINE
+#
+# COMPLETE SIGNAL BUILDER
+# ============================================================
+
+
+from scanners_v7.entry_engine import (
+    calculate_entry_plan
+)
+
+
+from scanners_v7.risk_engine import (
+    calculate_risk_plan
+)
+
+
+
+# ============================================================
+# SAFE NUMBER
+# ============================================================
+
+def _float(value):
+
+    try:
+        return float(value)
+
+    except:
+
+        return 0.0
+
+
+
+# ============================================================
+# SCORE COMBINER
+# ============================================================
+
+
+def calculate_total_score(
+        reversal,
+        liquidity,
+        derivatives
+):
+
+
+    long_score = 0
+
+    short_score = 0
+
+
+
+    # -------------------------
+    # REVERSAL
+    # -------------------------
+
+    long_score += reversal.get(
+        "long_score",
+        0
+    )
+
+
+    short_score += reversal.get(
+        "short_score",
+        0
+    )
+
+
+
+    # -------------------------
+    # LIQUIDITY
+    # -------------------------
+
+    long_score += liquidity.get(
+        "long_score",
+        0
+    )
+
+
+    short_score += liquidity.get(
+        "short_score",
+        0
+    )
+
+
+
+    # -------------------------
+    # DERIVATIVES
+    # -------------------------
+
+    long_score += derivatives.get(
+        "long_score",
+        0
+    )
+
+
+    short_score += derivatives.get(
+        "short_score",
+        0
+    )
+
+
+
+    return {
+
+        "LONG":
+        long_score,
+
+
+        "SHORT":
+        short_score
+
+    }
+
+
+
+# ============================================================
+# SIDE SELECTOR
+# ============================================================
+
+
+def select_side(scores):
+
+
+    long_score = scores.get(
+        "LONG",
+        0
+    )
+
+
+    short_score = scores.get(
+        "SHORT",
+        0
+    )
+
+
+    if long_score > short_score:
+
+        return "LONG"
+
+
+
+    elif short_score > long_score:
+
+        return "SHORT"
+
+
+
+    return None
+
+
+
+# ============================================================
+# CONFIDENCE
+# ============================================================
+
+
+def calculate_confidence(
+        score
+):
+
+
+    score = _float(score)
+
+
+
+    if score >= 80:
+
+        return "VERY HIGH"
+
+
+    if score >= 65:
+
+        return "HIGH"
+
+
+    if score >= 45:
+
+        return "MEDIUM"
+
+
+    if score >= 25:
+
+        return "LOW"
+
+
+
+    return "NO SIGNAL"
+# ============================================================
+# FINAL SIGNAL BUILDER
+# ============================================================
+
+
+def calculate_final_signal(
+        symbol,
+        momentum,
+        reversal,
+        liquidity,
+        derivatives,
+        klines
+):
+
+
+    # =========================
+    # SCORE
+    # =========================
+
+    scores = calculate_total_score(
+        reversal,
+        liquidity,
+        derivatives
+    )
+
+
+    side = select_side(
+        scores
+    )
+
+
+
+    if not side:
+
+
+        return {
+
+
+            "symbol":
+            symbol,
+
+
+            "side":
+            "NONE",
+
+
+            "score":
+            0,
+
+
+            "confidence":
+            "NO SIGNAL",
+
+
+            "reasons":
+            []
+
+        }
+
+
+
+    final_score = scores.get(
+        side,
+        0
+    )
+
+
+
+    confidence = calculate_confidence(
+        final_score
+    )
+
+
+
+    # =========================
+    # REASONS
+    # =========================
+
+    reasons = []
+
+
+
+    if side == "LONG":
+
+
+        reasons.extend(
+            reversal.get(
+                "long_reasons",
+                []
+            )
+        )
+
+
+        reasons.extend(
+            liquidity.get(
+                "long_reasons",
+                []
+            )
+        )
+
+
+        reasons.extend(
+            derivatives.get(
+                "long_reasons",
+                []
+            )
+        )
+
+
+
+    else:
+
+
+        reasons.extend(
+            reversal.get(
+                "short_reasons",
+                []
+            )
+        )
+
+
+        reasons.extend(
+            liquidity.get(
+                "short_reasons",
+                []
+            )
+        )
+
+
+        reasons.extend(
+            derivatives.get(
+                "short_reasons",
+                []
+            )
+        )
+
+
+
+    # =========================
+    # ENTRY ENGINE
+    # =========================
+
+
+    entry_plan = calculate_entry_plan(
+        symbol,
+        side,
+        klines
+    )
+
+
+
+    # =========================
+    # RISK ENGINE
+    # =========================
+
+
+    risk_plan = calculate_risk_plan(
+        symbol,
+        side,
+        entry_plan
+    )
+
+
+
+    # =========================
+    # FINAL OUTPUT
+    # =========================
+
+
+    return {
+
+
+        "symbol":
+        symbol,
+
+
+        "side":
+        side,
+
+
+        "score":
+        final_score,
+
+
+        "max_score":
+        115,
+
+
+        "confidence":
+        confidence,
+
+
+        "reasons":
+        reasons,
+
+
+        "entry_plan":
+        entry_plan,
+
+
+        "trade_plan":
+        risk_plan
+
+
+    }
+
+
+
+# ============================================================
+# COMPATIBILITY
+# ============================================================
+
+
+def calculate_entry_plan_signal(
+        symbol,
+        side,
+        klines
+):
+
+
+    entry = calculate_entry_plan(
+        symbol,
+        side,
+        klines
+    )
+
+
+    risk = calculate_risk_plan(
+        symbol,
+        side,
+        entry
+    )
+
+
+    return risk
+# ============================================================
+# SIGNAL VALIDATOR
+# ============================================================
+
+
+def validate_signal(
+        signal
+):
+
+
+    if not signal:
+
+        return False
+
+
+
+    if signal.get(
+        "side"
+    ) not in [
+        "LONG",
+        "SHORT"
+    ]:
+
+        return False
+
+
+
+    if signal.get(
+        "score",
+        0
+    ) < 45:
+
+        return False
+
+
+
+    trade_plan = signal.get(
+        "trade_plan",
+        {}
+    )
+
+
+
+    if not trade_plan:
+
+        return False
+
+
+
+    if trade_plan.get(
+        "risk_status"
+    ) != "READY":
+
+        return False
+
+
+
+    if trade_plan.get(
+        "risk_reward",
+        0
+    ) < 1.5:
+
+        return False
+
+
+
+    return True
+
+
+
+# ============================================================
+# CLEAN REASONS
+# ============================================================
+
+
+def clean_reasons(
+        reasons
+):
+
+
+    result = []
+
+
+    for r in reasons:
+
+
+        if r not in result:
+
+            result.append(r)
+
+
+
+    return result
+
+
+
+# ============================================================
+# FINAL OUTPUT FILTER
+# ============================================================
+
+
+def finalize_signal(
+        signal
+):
+
+
+    if not signal:
+
+        return None
+
+
+
+    signal["reasons"] = clean_reasons(
+        signal.get(
+            "reasons",
+            []
+        )
+    )
+
+
+
+    if not validate_signal(
+        signal
+    ):
+
+
+        signal["confidence"] = "NO SIGNAL"
+
+
+        return signal
+
+
+
+    signal["status"] = "TRADE READY"
+
+
+
+    return signal
+============================================================
+FILE: scanners_v7\final_score_engine.py
+SIZE: 3269 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7
+# FINAL SCORE ENGINE
+# Weighted AI Decision
+# ============================================================
+
+
+def calculate_final_score(
+        reversal,
+        liquidity,
+        derivatives,
+        technical
+):
+
+
+    long_score = 0
+    short_score = 0
+
+
+    long_reasons = []
+    short_reasons = []
+
+
+
+    # ========================================================
+    # REVERSAL MOMENTUM
+    # 50%
+    # ========================================================
+
+
+    long_score += (
+        reversal.get(
+            "long_score",
+            0
+        )
+    )
+
+
+    short_score += (
+        reversal.get(
+            "short_score",
+            0
+        )
+    )
+
+
+    long_reasons += reversal.get(
+        "long_reasons",
+        []
+    )
+
+
+    short_reasons += reversal.get(
+        "short_reasons",
+        []
+
+    )
+
+
+
+    # ========================================================
+    # LIQUIDITY ENGINE
+    # 35%
+    # ========================================================
+
+
+    long_score += int(
+        liquidity.get(
+            "long_score",
+            0
+        )
+        *
+        0.7
+    )
+
+
+    short_score += int(
+        liquidity.get(
+            "short_score",
+            0
+        )
+        *
+        0.7
+    )
+
+
+    long_reasons += liquidity.get(
+        "long_reasons",
+        []
+    )
+
+
+    short_reasons += liquidity.get(
+        "short_reasons",
+        []
+
+    )
+
+
+
+    # ========================================================
+    # DERIVATIVES
+    # 10%
+    # ========================================================
+
+
+    long_score += int(
+        derivatives.get(
+            "long_score",
+            0
+        )
+        *
+        0.2
+    )
+
+
+    short_score += int(
+        derivatives.get(
+            "short_score",
+            0
+        )
+        *
+        0.2
+    )
+
+
+
+    long_reasons += derivatives.get(
+        "long_reasons",
+        []
+    )
+
+
+    short_reasons += derivatives.get(
+        "short_reasons",
+        []
+
+    )
+
+
+
+    # ========================================================
+    # TECHNICAL
+    # 5%
+    # ========================================================
+
+
+    long_score += int(
+        technical.get(
+            "long_score",
+            0
+        )
+        *
+        0.1
+    )
+
+
+    short_score += int(
+        technical.get(
+            "short_score",
+            0
+        )
+        *
+        0.1
+    )
+
+
+
+    long_score = min(
+        long_score,
+        100
+    )
+
+
+    short_score = min(
+        short_score,
+        100
+    )
+
+
+
+    if long_score > short_score:
+
+        return {
+
+            "signal":"LONG",
+
+            "score":long_score,
+
+            "long_score":long_score,
+
+            "short_score":short_score,
+
+            "reasons":long_reasons
+
+        }
+
+
+
+    else:
+
+        return {
+
+            "signal":"SHORT",
+
+            "score":short_score,
+
+            "long_score":long_score,
+
+            "short_score":short_score,
+
+            "reasons":short_reasons
+
+        }
+============================================================
+FILE: scanners_v7\hunter_score.py
+SIZE: 5078 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7.5
+# HUNTER SCORE ENGINE
+#
+# FINAL SCORING SYSTEM
+#
+# Market Structure      70
+#
+# 24H Trend             20
+# 15M Context           10
+# 5M Reversal           20
+# 1M Trigger            20
+#
+# Confirmation          30
+#
+# Open Interest         15
+# Volume Spike          10
+# Funding                5
+#
+# TOTAL                 100
+#
+# ============================================================
+
+
+from scanners_v7.reversal_engine import calculate_reversal_score
+from scanners_v7.derivatives_engine import calculate_derivatives_score
+from api.momentum import get_momentum
+from scanners_v7.risk_manager import calculate_trade_levels
+
+
+
+MIN_SIGNAL_SCORE = 75
+
+
+
+# ============================================================
+# SIGNAL LEVEL
+# ============================================================
+
+def get_signal_level(score):
+
+
+    if score >= 90:
+
+        return "ELITE SIGNAL"
+
+
+    elif score >= 75:
+
+        return "STRONG SIGNAL"
+
+
+    elif score >= 60:
+
+        return "SETUP"
+
+
+    elif score >= 40:
+
+        return "WATCH"
+
+
+    else:
+
+        return "IGNORE"
+
+
+
+
+# ============================================================
+# MAIN SCORE ENGINE
+# ============================================================
+
+
+def calculate_hunter_score(symbol):
+
+
+    long_score = 0
+    short_score = 0
+
+
+    reasons = []
+
+
+
+    # ========================================================
+    # MARKET STRUCTURE
+    # MAX 70
+    # ========================================================
+
+
+    structure = calculate_reversal_score(
+
+        symbol
+
+    )
+
+
+
+    long_score += structure.get(
+
+        "long_score",
+
+        0
+
+    )
+
+
+    short_score += structure.get(
+
+        "short_score",
+
+        0
+
+    )
+
+
+
+    if structure.get("long_reasons"):
+
+
+        reasons.extend(
+
+            structure["long_reasons"]
+
+        )
+
+
+
+    if structure.get("short_reasons"):
+
+
+        reasons.extend(
+
+            structure["short_reasons"]
+
+        )
+
+
+
+
+
+    # ========================================================
+    # DERIVATIVES CONFIRMATION
+    # MAX 30
+    #
+    # OI 15
+    # Volume 10
+    # Funding 5
+    # ========================================================
+
+
+    derivatives = calculate_derivatives_score(
+
+        symbol
+
+    )
+
+
+
+    long_score += derivatives.get(
+
+        "long_score",
+
+        0
+
+    )
+
+
+    short_score += derivatives.get(
+
+        "short_score",
+
+        0
+
+    )
+
+
+
+    if derivatives.get("long_reasons"):
+
+
+        reasons.extend(
+
+            derivatives["long_reasons"]
+
+        )
+
+
+
+    if derivatives.get("short_reasons"):
+
+
+        reasons.extend(
+
+            derivatives["short_reasons"]
+
+        )
+
+
+
+
+
+    # ========================================================
+    # FINAL SIDE
+    # ========================================================
+
+
+    if long_score > short_score:
+
+
+        signal = "LONG"
+
+        probability = long_score
+
+
+
+    elif short_score > long_score:
+
+
+        signal = "SHORT"
+
+        probability = short_score
+
+
+
+    else:
+
+
+        signal = "NEUTRAL"
+
+        probability = 0
+
+
+
+
+
+    # ========================================================
+    # TRADE LEVELS
+    # ========================================================
+
+
+    entry = 0
+
+    stop_loss = 0
+
+    tp1 = 0
+
+    tp2 = 0
+
+
+
+    try:
+
+
+        momentum = get_momentum(
+
+            symbol
+
+        )
+
+
+        entry = momentum.get(
+
+            "price",
+
+            0
+
+        )
+
+
+
+        if signal != "NEUTRAL":
+
+
+            levels = calculate_trade_levels(
+
+                symbol,
+
+                signal,
+
+                entry
+
+            )
+
+
+            stop_loss = levels["stop_loss"]
+
+            tp1 = levels["tp1"]
+
+            tp2 = levels["tp2"]
+
+
+
+    except Exception:
+
+
+        momentum = {}
+
+
+
+
+
+    # ========================================================
+    # RESULT
+    # ========================================================
+
+
+    return {
+
+
+        "symbol":
+
+            symbol,
+
+
+        "signal":
+
+            signal,
+
+
+
+        "probability":
+
+            min(
+
+                int(probability),
+
+                100
+
+            ),
+
+
+
+        "level":
+
+            get_signal_level(
+
+                probability
+
+            ),
+
+
+
+        "entry":
+
+            entry,
+
+
+
+        "stop_loss":
+
+            stop_loss,
+
+
+
+        "tp1":
+
+            tp1,
+
+
+
+        "tp2":
+
+            tp2,
+
+
+
+        "reasons":
+
+            list(
+
+                set(
+
+                    reasons
+
+                )
+
+            ),
+
+
+
+        "market_structure":
+
+            structure,
+
+
+
+        "derivatives":
+
+            derivatives
+
+
+    }
+============================================================
+FILE: scanners_v7\liquidity_engine.py
+SIZE: 5017 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7
+# LIQUIDITY ENGINE V2
+#
+# Detect:
+# - Pump liquidity exhaustion
+# - Dump liquidity exhaustion
+# - Volume pressure
+# - Candle selling/buying pressure
+#
+# Weight: 25
+# ============================================================
+
+
+def calculate_liquidity_score(
+        symbol,
+        momentum,
+        klines=None,
+        volume_data=None
+):
+
+
+    long_score = 0
+    short_score = 0
+
+
+    long_reasons = []
+    short_reasons = []
+
+
+    # ========================================================
+    # MOMENTUM CONTEXT
+    # ========================================================
+
+    change_24h = momentum.get(
+        "24h",
+        0
+    )
+
+    change_1h = momentum.get(
+        "1h",
+        0
+    )
+
+    change_15m = momentum.get(
+        "15m",
+        0
+    )
+
+    change_5m = momentum.get(
+        "5m",
+        0
+    )
+
+
+
+    # ========================================================
+    # VOLUME ANALYSIS
+    # ========================================================
+
+
+    volume_spike = False
+
+
+    if volume_data:
+
+        current_volume = volume_data.get(
+            "current",
+            0
+        )
+
+        avg_volume = volume_data.get(
+            "average",
+            0
+        )
+
+
+        if avg_volume > 0:
+
+            if current_volume > avg_volume * 1.8:
+
+                volume_spike = True
+
+
+
+    # ========================================================
+    # CANDLE PRESSURE
+    # ========================================================
+
+
+    sell_pressure = False
+    buy_pressure = False
+
+
+
+    if klines and len(klines) >= 5:
+
+
+        closes = []
+
+
+        for candle in klines[-5:]:
+
+            closes.append(
+                float(candle[4])
+            )
+
+
+        down = 0
+        up = 0
+
+
+        for i in range(1,len(closes)):
+
+
+            if closes[i] < closes[i-1]:
+
+                down += 1
+
+
+            elif closes[i] > closes[i-1]:
+
+                up += 1
+
+
+
+        if down >= 3:
+
+            sell_pressure = True
+
+
+        if up >= 3:
+
+            buy_pressure = True
+
+
+
+    # ========================================================
+    # SHORT HUNT
+    # Pump exhaustion
+    # ========================================================
+
+
+    if change_24h >= 40:
+
+        short_score += 10
+
+        short_reasons.append(
+            "Extreme Pump Liquidity"
+        )
+
+
+    elif change_24h >= 25:
+
+        short_score += 7
+
+        short_reasons.append(
+            "Strong Pump Liquidity"
+        )
+
+
+    elif change_24h >= 15:
+
+        short_score += 4
+
+        short_reasons.append(
+            "Pump Zone"
+        )
+
+
+
+    if change_1h > 15:
+
+        short_score += 5
+
+        short_reasons.append(
+            "1h Liquidity Expansion"
+        )
+
+
+
+    if change_15m < 0:
+
+        short_score += 4
+
+        short_reasons.append(
+            "15m Liquidity Weakness"
+        )
+
+
+
+    if change_5m < 0:
+
+        short_score += 4
+
+        short_reasons.append(
+            "5m Liquidity Trigger"
+        )
+
+
+
+    if sell_pressure:
+
+        short_score += 3
+
+        short_reasons.append(
+            "Selling Pressure"
+        )
+
+
+
+    if volume_spike:
+
+        short_score += 3
+
+        short_reasons.append(
+            "Volume Spike"
+        )
+
+
+
+    # ========================================================
+    # LONG HUNT
+    # Dump exhaustion
+    # ========================================================
+
+
+    if change_24h <= -40:
+
+        long_score += 10
+
+        long_reasons.append(
+            "Extreme Dump Liquidity"
+        )
+
+
+    elif change_24h <= -25:
+
+        long_score += 7
+
+        long_reasons.append(
+            "Strong Dump Liquidity"
+        )
+
+
+    elif change_24h <= -15:
+
+        long_score += 4
+
+        long_reasons.append(
+            "Dump Zone"
+        )
+
+
+
+    if change_1h > 0 and change_24h < 0:
+
+        long_score += 5
+
+        long_reasons.append(
+            "Recovery Liquidity"
+        )
+
+
+
+    if change_15m > 0:
+
+        long_score += 4
+
+        long_reasons.append(
+            "15m Recovery"
+        )
+
+
+
+    if change_5m > 0:
+
+        long_score += 4
+
+        long_reasons.append(
+            "5m Recovery Trigger"
+        )
+
+
+
+    if buy_pressure:
+
+        long_score += 3
+
+        long_reasons.append(
+            "Buying Pressure"
+        )
+
+
+
+    if volume_spike:
+
+        long_score += 3
+
+        long_reasons.append(
+            "Volume Spike"
+        )
+
+
+
+    return {
+
+
+        "long_score":
+            min(long_score,25),
+
+
+        "short_score":
+            min(short_score,25),
+
+
+        "long_reasons":
+            long_reasons,
+
+
+        "short_reasons":
+            short_reasons
+
+    }
+============================================================
+FILE: scanners_v7\momentum_engine.py
+SIZE: 1951 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7
+# MOMENTUM ENGINE
+#
+# Real Binance Kline Momentum
+#
+# Output:
+# 24h
+# 1h
+# 15m
+# 5m
+# ============================================================
+
+
+from api.klines import get_klines
+
+
+
+def calculate_change(prices):
+
+    if len(prices) < 2:
+        return 0
+
+
+    old = float(prices[0])
+    new = float(prices[-1])
+
+
+    if old == 0:
+        return 0
+
+
+    return round(
+        ((new-old)/old)*100,
+        3
+    )
+
+
+
+
+def get_close_prices(symbol, interval, limit=100):
+
+
+    candles = get_klines(
+        symbol,
+        interval,
+        limit
+    )
+
+
+    closes=[]
+
+
+    for c in candles:
+
+        closes.append(
+            float(c[4])
+        )
+
+
+    return closes
+
+
+
+
+
+def calculate_momentum(symbol):
+
+
+    try:
+
+
+        # 5 minute
+
+        c5 = get_close_prices(
+            symbol,
+            "5m",
+            20
+        )
+
+
+        # 15 minute
+
+        c15 = get_close_prices(
+            symbol,
+            "15m",
+            20
+        )
+
+
+        # 1 hour
+
+        c1h = get_close_prices(
+            symbol,
+            "1h",
+            20
+        )
+
+
+        # 24h approximation
+        # 5m candles x 288
+
+        c24 = get_close_prices(
+            symbol,
+            "5m",
+            288
+        )
+
+
+
+        return {
+
+
+            "24h":
+                calculate_change(c24),
+
+
+            "1h":
+                calculate_change(c1h),
+
+
+            "15m":
+                calculate_change(c15),
+
+
+            "5m":
+                calculate_change(c5)
+
+        }
+
+
+
+    except Exception as e:
+
+
+        print(
+            "MOMENTUM ERROR:",
+            symbol,
+            e
+        )
+
+
+        return {
+
+            "24h":0,
+            "1h":0,
+            "15m":0,
+            "5m":0
+
+        }
+============================================================
+FILE: scanners_v7\parallel_scanner.py
+SIZE: 2492 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7
+# PARALLEL SCANNER ENGINE
+#
+# Multi Thread Hunter Score Scanner
+# ============================================================
+
+
+from concurrent.futures import (
+    ThreadPoolExecutor,
+    as_completed
+)
+
+
+from config import (
+    MAX_WORKERS
+)
+
+
+from scanners_v7.hunter_score import (
+    calculate_hunter_score
+)
+
+
+
+
+
+def scan_symbol(symbol):
+
+
+    try:
+
+
+        result = calculate_hunter_score(
+            symbol
+        )
+
+
+        return result
+
+
+
+    except Exception as e:
+
+
+        print(
+
+            "PARALLEL SCAN ERROR:",
+
+            symbol,
+
+            e
+
+        )
+
+
+        return {
+
+            "symbol": symbol,
+
+            "signal": "ERROR",
+
+            "probability": 0,
+
+            "level": "ERROR"
+
+        }
+
+
+
+
+
+
+
+def run_parallel_scan(symbols):
+
+
+    results = []
+
+
+
+    print("\n")
+    print("=" * 60)
+    print("ðŸ”¥ MEMEHUNTER PARALLEL SCANNER")
+    print("=" * 60)
+
+
+    print(
+        "Symbols:",
+        len(symbols)
+    )
+
+
+    print(
+        "Workers:",
+        MAX_WORKERS
+    )
+
+
+
+    with ThreadPoolExecutor(
+
+        max_workers=MAX_WORKERS
+
+    ) as executor:
+
+
+
+        futures = []
+
+
+        for symbol in symbols:
+
+
+            futures.append(
+
+                executor.submit(
+
+                    scan_symbol,
+
+                    symbol
+
+                )
+
+            )
+
+
+
+        for future in as_completed(futures):
+
+
+            result = future.result()
+
+
+            results.append(
+                result
+            )
+
+
+            print(
+
+                result.get(
+                    "symbol",
+                    ""
+                ),
+
+                "|",
+
+                result.get(
+                    "signal",
+                    ""
+                ),
+
+                "|",
+
+                result.get(
+                    "probability",
+                    0
+                ),
+
+                "%"
+
+            )
+
+
+
+    return results
+
+
+
+
+
+
+def filter_strong_signals(
+
+    results,
+
+    minimum_score=75
+
+):
+
+
+    signals = []
+
+
+
+    for item in results:
+
+
+        if item.get(
+
+            "probability",
+
+            0
+
+        ) >= minimum_score:
+
+
+
+            signals.append(
+                item
+            )
+
+
+
+    return signals
+============================================================
+FILE: scanners_v7\reversal_engine.py
+SIZE: 7876 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7.5
+# MARKET STRUCTURE ENGINE
+#
+# 24H Trend + 15M Context + 5M Reversal + 1M Trigger
+#
+# Weight: 70%
+#
+# ============================================================
+
+
+import requests
+
+from config import BINANCE_FUTURES_URL
+
+
+
+# ============================================================
+# GET KLINES
+# ============================================================
+
+def get_klines(symbol, interval, limit=20):
+
+    try:
+
+        url = (
+            BINANCE_FUTURES_URL
+            +
+            "/fapi/v1/klines"
+        )
+
+
+        response = requests.get(
+
+            url,
+
+            params={
+
+                "symbol": symbol,
+                "interval": interval,
+                "limit": limit
+
+            },
+
+            timeout=5
+
+        )
+
+
+        data = response.json()
+
+
+        closes = []
+
+
+        for candle in data:
+
+            closes.append(
+                float(candle[4])
+            )
+
+
+        return closes
+
+
+    except Exception as e:
+
+
+        print(
+            "MARKET STRUCTURE KLINE ERROR:",
+            symbol,
+            e
+        )
+
+
+        return []
+
+
+
+# ============================================================
+# GET 24H CHANGE
+# ============================================================
+
+def get_24h_change(symbol):
+
+    try:
+
+        url = (
+
+            BINANCE_FUTURES_URL
+
+            +
+
+            "/fapi/v1/ticker/24hr"
+
+        )
+
+
+        response = requests.get(
+
+            url,
+
+            params={
+
+                "symbol": symbol
+
+            },
+
+            timeout=5
+
+        )
+
+
+        data = response.json()
+
+
+        return float(
+
+            data.get(
+
+                "priceChangePercent",
+
+                0
+
+            )
+
+        )
+
+
+    except Exception:
+
+
+        return 0
+
+
+
+# ============================================================
+# PRICE CHANGE %
+# ============================================================
+
+def calculate_change(prices):
+
+
+    if len(prices) < 2:
+
+        return 0
+
+
+    return (
+
+        (
+
+            prices[-1]
+
+            -
+
+            prices[0]
+
+        )
+
+        /
+
+        prices[0]
+
+    ) * 100
+
+
+
+# ============================================================
+# CONTINUOUS SCORE ENGINE
+# ============================================================
+
+def continuous_score(
+        value,
+        levels,
+        max_score
+):
+
+
+    score = 0
+
+
+    for threshold, points in levels:
+
+
+        if value <= threshold:
+
+            score = points
+
+
+    return min(
+        score,
+        max_score
+    )
+
+
+
+# ============================================================
+# MARKET STRUCTURE SCORE
+# ============================================================
+
+def calculate_reversal_score(symbol):
+
+
+    long_score = 0
+    short_score = 0
+
+
+    long_reasons = []
+    short_reasons = []
+
+
+    structure = {}
+
+
+
+    # ========================================================
+    # DATA
+    # ========================================================
+
+
+    change_24h = get_24h_change(symbol)
+
+
+
+    candles_15m = get_klines(
+        symbol,
+        "15m",
+        5
+    )
+
+
+    candles_5m = get_klines(
+        symbol,
+        "5m",
+        5
+    )
+
+
+    candles_1m = get_klines(
+        symbol,
+        "1m",
+        5
+    )
+
+
+
+    change_15m = calculate_change(
+        candles_15m
+    )
+
+
+    change_5m = calculate_change(
+        candles_5m
+    )
+
+
+    change_1m = calculate_change(
+        candles_1m
+    )
+
+
+
+    # ========================================================
+    # SHORT STRUCTURE
+    #
+    # 24H UP
+    # 15M UP
+    # 5M DOWN
+    # 1M DOWN
+    #
+    # ========================================================
+
+
+    # 24H TREND (20)
+
+    if change_24h > 0:
+
+        score = min(
+
+            20,
+
+            max(
+
+                0,
+
+                (change_24h / 50) * 20
+
+            )
+
+        )
+
+
+        short_score += int(score)
+
+
+        if score > 0:
+
+            short_reasons.append(
+
+                f"24H Pump {round(change_24h,2)}%"
+
+            )
+
+
+    structure["24h_short"] = round(
+        min(max((change_24h / 50) * 20,0),20),
+        1
+    )
+
+
+
+    # 15M CONTEXT (10)
+
+    if change_15m > 0:
+
+
+        score = min(
+
+            10,
+
+            max(
+
+                0,
+
+                (change_15m / 3) * 10
+
+            )
+
+        )
+
+
+        short_score += int(score)
+
+
+        if score > 0:
+
+            short_reasons.append(
+
+                f"15M Trend {round(change_15m,2)}%"
+
+            )
+
+
+    structure["15m_short"] = round(
+        min(max((change_15m / 3)*10,0),10),
+        1
+    )
+
+
+
+    # 5M REVERSAL (20)
+
+    if change_5m < 0:
+
+
+        score = min(
+
+            20,
+
+            abs(change_5m / 3) * 20
+
+        )
+
+
+        short_score += int(score)
+
+
+        if score > 0:
+
+            short_reasons.append(
+
+                f"5M Reversal {round(change_5m,2)}%"
+
+            )
+
+
+    structure["5m_short"] = round(
+        min(abs(change_5m/3)*20,20),
+        1
+    )
+
+
+
+    # 1M TRIGGER (20)
+
+    if change_1m < 0:
+
+
+        score = min(
+
+            20,
+
+            abs(change_1m / 1.5) * 20
+
+        )
+
+
+        short_score += int(score)
+
+
+        if score > 0:
+
+            short_reasons.append(
+
+                f"1M Trigger {round(change_1m,2)}%"
+
+            )
+
+
+    structure["1m_short"] = round(
+        min(abs(change_1m/1.5)*20,20),
+        1
+    )
+
+
+
+    # ========================================================
+    # LONG STRUCTURE
+    #
+    # 24H DOWN
+    # 15M DOWN
+    # 5M UP
+    # 1M UP
+    #
+    # ========================================================
+
+
+    if change_24h < 0:
+
+
+        score = min(
+
+            20,
+
+            abs(change_24h / 50) * 20
+
+        )
+
+
+        long_score += int(score)
+
+
+        long_reasons.append(
+
+            f"24H Dump {round(change_24h,2)}%"
+
+        )
+
+
+
+    if change_15m < 0:
+
+
+        score = min(
+
+            10,
+
+            abs(change_15m / 3) * 10
+
+        )
+
+
+        long_score += int(score)
+
+
+        long_reasons.append(
+
+            f"15M Weakness {round(change_15m,2)}%"
+
+        )
+
+
+
+    if change_5m > 0:
+
+
+        score = min(
+
+            20,
+
+            (change_5m / 3) * 20
+
+        )
+
+
+        long_score += int(score)
+
+
+        long_reasons.append(
+
+            f"5M Recovery {round(change_5m,2)}%"
+
+        )
+
+
+
+    if change_1m > 0:
+
+
+        score = min(
+
+            20,
+
+            (change_1m / 1.5) * 20
+
+        )
+
+
+        long_score += int(score)
+
+
+        long_reasons.append(
+
+            f"1M Trigger {round(change_1m,2)}%"
+
+        )
+
+
+
+    # ========================================================
+    # RESULT
+    # ========================================================
+
+
+    return {
+
+
+        "symbol":
+
+            symbol,
+
+
+        "change_24h":
+
+            round(change_24h,2),
+
+
+        "change_15m":
+
+            round(change_15m,2),
+
+
+        "change_5m":
+
+            round(change_5m,2),
+
+
+        "change_1m":
+
+            round(change_1m,2),
+
+
+
+        "long_score":
+
+            min(long_score,70),
+
+
+
+        "short_score":
+
+            min(short_score,70),
+
+
+
+        "long_reasons":
+
+            long_reasons,
+
+
+
+        "short_reasons":
+
+            short_reasons,
+
+
+
+        "structure":
+
+            structure
+
+
+    }
+============================================================
+FILE: scanners_v7\risk_engine.py
+SIZE: 4541 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7.2
+# RISK ENGINE
+#
+# Futures Trade Management
+#
+# TP1  = 4 ATR
+# TP2  = 7 ATR
+# Trailing after TP1
+# Partial Exit
+# ============================================================
+
+
+def calculate_risk_plan(
+        symbol,
+        side,
+        entry_data
+):
+
+
+    try:
+
+
+        if not entry_data.get(
+            "confirmed",
+            False
+        ):
+
+
+            return {
+
+                "symbol": symbol,
+                "side": side,
+                "risk_status": "ENTRY NOT CONFIRMED"
+
+            }
+
+
+
+
+        zone = entry_data.get(
+            "entry_zone",
+            {}
+        )
+
+
+
+        low = zone.get(
+            "low",
+            0
+        )
+
+
+        high = zone.get(
+            "high",
+            0
+        )
+
+
+        atr = entry_data.get(
+            "atr",
+            0
+        )
+
+
+
+        if low == 0 or high == 0 or atr == 0:
+
+
+            return {
+
+                "symbol": symbol,
+                "side": side,
+                "risk_status": "NO DATA"
+
+            }
+
+
+
+        # Fix reversed zone
+
+        if low > high:
+
+            low, high = high, low
+
+
+
+
+        # Entry
+
+        entry = (
+            low + high
+        ) / 2
+
+
+
+
+        # ====================================================
+        # SHORT
+        # ====================================================
+
+
+        if side == "SHORT":
+
+
+            stop_loss = entry + (
+                atr * 2
+            )
+
+
+            tp1 = entry - (
+                atr * 4
+            )
+
+
+            tp2 = entry - (
+                atr * 7
+            )
+
+
+            if tp2 <= 0:
+
+                tp2 = entry * 0.7
+
+
+
+
+            trailing = {
+
+                "enabled": True,
+
+                "activate_after":
+
+                    "TP1",
+
+                "distance":
+
+                    round(
+                        atr * 2,
+                        8
+                    )
+
+            }
+
+
+
+
+        # ====================================================
+        # LONG
+        # ====================================================
+
+
+        else:
+
+
+            stop_loss = entry - (
+                atr * 2
+            )
+
+
+            tp1 = entry + (
+                atr * 4
+            )
+
+
+            tp2 = entry + (
+                atr * 7
+            )
+
+
+
+            trailing = {
+
+                "enabled": True,
+
+                "activate_after":
+
+                    "TP1",
+
+                "distance":
+
+                    round(
+                        atr * 2,
+                        8
+                    )
+
+            }
+
+
+
+
+        # ====================================================
+        # RR
+        # ====================================================
+
+
+        risk = abs(
+            entry - stop_loss
+        )
+
+
+        reward = abs(
+            tp2 - entry
+        )
+
+
+
+        if risk:
+
+
+            rr = round(
+                reward / risk,
+                2
+            )
+
+
+        else:
+
+
+            rr = 0
+
+
+
+
+        return {
+
+
+            "symbol":
+
+                symbol,
+
+
+            "side":
+
+                side,
+
+
+            "entry":
+
+                round(
+                    entry,
+                    8
+                ),
+
+
+            "stop_loss":
+
+                round(
+                    stop_loss,
+                    8
+                ),
+
+
+            "tp1":
+
+                round(
+                    tp1,
+                    8
+                ),
+
+
+            "tp2":
+
+                round(
+                    tp2,
+                    8
+                ),
+
+
+            "partial_exit":
+
+            {
+
+
+                "tp1_close_percent":
+
+                    50,
+
+
+                "tp2_close_percent":
+
+                    50
+
+            },
+
+
+            "trailing_stop":
+
+                trailing,
+
+
+            "risk_reward":
+
+                rr,
+
+
+            "risk_status":
+
+                "READY"
+
+        }
+
+
+
+
+    except Exception as e:
+
+
+        return {
+
+            "symbol":
+                symbol,
+
+            "side":
+                side,
+
+            "error":
+                str(e),
+
+            "risk_status":
+                "FAILED"
+
+        }
+============================================================
+FILE: scanners_v7\risk_manager.py
+SIZE: 1694 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7
+# RISK MANAGER
+#
+# Entry / Stop Loss / Take Profit Calculator
+# ============================================================
+
+
+def calculate_trade_levels(
+    symbol,
+    signal,
+    price
+):
+
+    """
+    Calculate trading levels.
+
+    LONG:
+        SL = -2%
+        TP1 = +4%
+        TP2 = +8%
+
+    SHORT:
+        SL = +2%
+        TP1 = -4%
+        TP2 = -8%
+    """
+
+
+
+    if price <= 0:
+
+        return {
+
+            "symbol": symbol,
+
+            "error": "Invalid price"
+
+        }
+
+
+
+    if signal == "LONG":
+
+
+        entry = price
+
+
+        stop_loss = price * 0.98
+
+
+        tp1 = price * 1.04
+
+
+        tp2 = price * 1.08
+
+
+
+    elif signal == "SHORT":
+
+
+        entry = price
+
+
+        stop_loss = price * 1.02
+
+
+        tp1 = price * 0.96
+
+
+        tp2 = price * 0.92
+
+
+
+    else:
+
+
+        return {
+
+
+            "symbol": symbol,
+
+            "signal": "NO TRADE",
+
+            "entry": None,
+
+            "stop_loss": None,
+
+            "tp1": None,
+
+            "tp2": None
+
+        }
+
+
+
+
+    return {
+
+
+        "symbol":
+            symbol,
+
+
+        "signal":
+            signal,
+
+
+        "entry":
+            round(
+                entry,
+                8
+            ),
+
+
+        "stop_loss":
+            round(
+                stop_loss,
+                8
+            ),
+
+
+        "tp1":
+            round(
+                tp1,
+                8
+            ),
+
+
+        "tp2":
+            round(
+                tp2,
+                8
+            )
+
+    }
+============================================================
+FILE: scanners_v7\signal_formatter.py
+SIZE: 685 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7
+# SIGNAL FORMATTER
+# ============================================================
+
+
+def format_signal_message(data):
+
+
+    message = f"""
+ðŸ”¥ <b>MEMEHUNTER V7 SIGNAL</b>
+
+<b>Symbol:</b> {data['symbol']}
+
+<b>SIDE:</b> {data['signal']}
+
+<b>Probability:</b> {data['probability']}%
+
+<b>Status:</b> {data['level']}
+
+
+<b>Entry:</b>
+{data['entry']}
+
+
+<b>Stop Loss:</b>
+{data['stop_loss']}
+
+
+<b>TP1:</b>
+{data['tp1']}
+
+
+<b>TP2:</b>
+{data['tp2']}
+
+
+<b>Reasons:</b>
+"""
+
+
+    for reason in data["reasons"]:
+
+
+        message += f"\nâœ” {reason}"
+
+
+
+    return message
+============================================================
+FILE: scanners_v7\signal_memory.py
+SIZE: 1220 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7
+# SIGNAL MEMORY
+#
+# Prevent duplicate Telegram alerts
+# ============================================================
+
+
+import time
+
+
+
+# Ø°Ø®ÛŒØ±Ù‡ Ø³ÛŒÚ¯Ù†Ø§Ù„â€ŒÙ‡Ø§ÛŒ Ø§Ø±Ø³Ø§Ù„ Ø´Ø¯Ù‡
+
+_sent_signals = {}
+
+
+
+# Ù…Ø¯Øª Ø²Ù…Ø§Ù† Ø¬Ù„ÙˆÚ¯ÛŒØ±ÛŒ Ø§Ø² ØªÚ©Ø±Ø§Ø±
+# 30 Ø¯Ù‚ÛŒÙ‚Ù‡
+
+MEMORY_TIME = 30 * 60
+
+
+
+
+
+def is_new_signal(symbol, side, probability):
+
+
+    key = f"{symbol}_{side}"
+
+
+
+    current_time = time.time()
+
+
+
+    # Ø§Ú¯Ø± Ù‚Ø¨Ù„Ø§Ù‹ Ø§Ø±Ø³Ø§Ù„ Ø´Ø¯Ù‡
+
+    if key in _sent_signals:
+
+
+        old_probability, old_time = _sent_signals[key]
+
+
+
+        # Ù‡Ù†ÙˆØ² Ø¯Ø§Ø®Ù„ Ø²Ù…Ø§Ù† Ø­Ø§ÙØ¸Ù‡ Ù‡Ø³Øª
+
+        if current_time - old_time < MEMORY_TIME:
+
+
+
+            # ÙÙ‚Ø· Ø§Ú¯Ø± Ø§Ù…ØªÛŒØ§Ø² Ø®ÛŒÙ„ÛŒ Ø¨Ù‡ØªØ± Ø´Ø¯ Ø§Ø¬Ø§Ø²Ù‡ Ø§Ø±Ø³Ø§Ù„ Ø¨Ø¯Ù‡
+
+            if probability <= old_probability + 10:
+
+
+                return False
+
+
+
+
+
+    # Ø°Ø®ÛŒØ±Ù‡ Ø³ÛŒÚ¯Ù†Ø§Ù„ Ø¬Ø¯ÛŒØ¯
+
+    _sent_signals[key] = (
+
+        probability,
+
+        current_time
+
+    )
+
+
+
+    return True
+
+
+
+
+
+def clear_memory():
+
+
+    global _sent_signals
+
+
+    _sent_signals = {}
+============================================================
+FILE: scanners_v7\signal_pipeline.py
+SIZE: 2464 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7
+# SIGNAL PIPELINE
+#
+# Connect All Engines
+# ============================================================
+
+
+from scanners_v7.momentum_engine import calculate_momentum
+from scanners_v7.reversal_engine import calculate_reversal_score
+from scanners_v7.liquidity_engine import calculate_liquidity_score
+from scanners_v7.derivatives_engine import calculate_derivatives_score
+from scanners_v7.final_engine import calculate_final_signal
+from scanners_v7.entry_engine import calculate_entry_plan
+
+
+
+def run_signal_pipeline(
+        symbol,
+        price,
+        market_data,
+        derivatives_data
+):
+
+
+    print("\n")
+    print("="*60)
+    print(symbol)
+    print("="*60)
+
+
+
+    # ==========================================
+    # MOMENTUM
+    # ==========================================
+
+    momentum = calculate_momentum(
+        market_data
+    )
+
+
+    print("\nMOMENTUM")
+    print(momentum)
+
+
+
+    # ==========================================
+    # REVERSAL
+    # ==========================================
+
+    reversal = calculate_reversal_score(
+        momentum
+    )
+
+
+    print("\nREVERSAL")
+    print(reversal)
+
+
+
+    # ==========================================
+    # LIQUIDITY
+    # ==========================================
+
+    liquidity = calculate_liquidity_score(
+        momentum
+    )
+
+
+    print("\nLIQUIDITY")
+    print(liquidity)
+
+
+
+    # ==========================================
+    # DERIVATIVES
+    # ==========================================
+
+    derivatives = calculate_derivatives_score(
+        derivatives_data
+    )
+
+
+    print("\nDERIVATIVES")
+    print(derivatives)
+
+
+
+    # ==========================================
+    # FINAL SIGNAL
+    # ==========================================
+
+
+    signal = calculate_final_signal(
+
+        symbol,
+
+        momentum,
+
+        reversal,
+
+        liquidity,
+
+        derivatives
+
+    )
+
+
+    print("\nFINAL SIGNAL")
+    print(signal)
+
+
+
+    # ==========================================
+    # ENTRY PLAN
+    # ==========================================
+
+
+    if signal["side"] != "NONE":
+
+
+        plan = calculate_entry_plan(
+
+            price,
+
+            signal["side"],
+
+            signal["score"]
+
+        )
+
+
+        signal["trade_plan"] = plan
+
+
+
+    return signal
+============================================================
+FILE: scanners_v7\technical_engine.py
+SIZE: 2062 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7
+# TECHNICAL ENGINE
+# Weight: 5%
+# RSI EMA MACD CONFIRMATION
+# ============================================================
+
+
+def calculate_technical_score(indicators):
+
+
+    long_score = 0
+    short_score = 0
+
+
+    long_reasons = []
+    short_reasons = []
+
+
+
+    rsi = indicators.get(
+        "rsi",
+        50
+    )
+
+
+    ema = indicators.get(
+        "ema_trend",
+        ""
+    )
+
+
+    macd = indicators.get(
+        "macd",
+        ""
+    )
+
+
+
+    # ========================================================
+    # RSI
+    # ========================================================
+
+
+    if rsi >= 75:
+
+
+        short_score += 2
+
+
+        short_reasons.append(
+            "RSI Overbought"
+        )
+
+
+
+    elif rsi <= 25:
+
+
+        long_score += 2
+
+
+        long_reasons.append(
+            "RSI Oversold"
+        )
+
+
+
+
+    # ========================================================
+    # EMA
+    # ========================================================
+
+
+    if ema == "BULLISH":
+
+
+        long_score += 1
+
+
+        long_reasons.append(
+            "EMA Bullish"
+        )
+
+
+
+    elif ema == "BEARISH":
+
+
+        short_score += 1
+
+
+        short_reasons.append(
+            "EMA Bearish"
+        )
+
+
+
+
+    # ========================================================
+    # MACD
+    # ========================================================
+
+
+    if macd == "BULLISH":
+
+
+        long_score += 2
+
+
+        long_reasons.append(
+            "MACD Positive"
+        )
+
+
+
+    elif macd == "BEARISH":
+
+
+        short_score += 2
+
+
+        short_reasons.append(
+            "MACD Negative"
+        )
+
+
+
+
+    return {
+
+
+        "long_score":
+            min(long_score,5),
+
+
+        "short_score":
+            min(short_score,5),
+
+
+        "long_reasons":
+            long_reasons,
+
+
+        "short_reasons":
+            short_reasons
+
+    }
+============================================================
+FILE: scanners_v7\v7_runner.py
+SIZE: 1857 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7
+# V7 RUNNER
+# CONNECT ALL ENGINES
+# ============================================================
+
+
+from scanners_v7.reversal_engine import (
+    calculate_reversal_score
+)
+
+
+from scanners_v7.liquidity_engine import (
+    calculate_liquidity_score
+)
+
+
+from scanners_v7.derivatives_engine import (
+    calculate_derivatives_score
+)
+
+
+from scanners_v7.technical_engine import (
+    calculate_technical_score
+)
+
+
+from scanners_v7.final_engine import (
+    generate_final_signal
+)
+
+
+
+
+def run_v7_analysis(
+    symbol,
+    momentum,
+    market_data,
+    indicators,
+    price=None,
+    atr=None
+):
+
+
+    # ==========================================
+    # 1 - REVERSAL 50%
+    # ==========================================
+
+    reversal = calculate_reversal_score(
+        momentum
+    )
+
+
+
+    # ==========================================
+    # 2 - LIQUIDITY 35%
+    # ==========================================
+
+    liquidity = calculate_liquidity_score(
+        momentum
+    )
+
+
+
+    # ==========================================
+    # 3 - DERIVATIVES 10%
+    # ==========================================
+
+    derivatives = calculate_derivatives_score(
+        market_data
+    )
+
+
+
+    # ==========================================
+    # 4 - TECHNICAL 5%
+    # ==========================================
+
+    technical = calculate_technical_score(
+        indicators
+    )
+
+
+
+    # ==========================================
+    # FINAL
+    # ==========================================
+
+
+    result = generate_final_signal(
+
+        symbol,
+
+        reversal,
+
+        liquidity,
+
+        derivatives,
+
+        technical,
+
+        price,
+
+        atr
+
+    )
+
+
+    return result
+============================================================
+FILE: scanners_v75\__init__.py
+SIZE: 0 bytes
+============================================================
+
+============================================================
+FILE: scanners_v75\ai\__init__.py
+SIZE: 0 bytes
+============================================================
+
+============================================================
+FILE: scanners_v75\ai\ai_config.py
+SIZE: 1748 bytes
+============================================================
+"""
+============================================================
+MEMEHUNTER V9 AI CONFIG
+------------------------------------------------------------
+Central configuration for AI Reviewer
+============================================================
+"""
+
+# ---------------------------------------------------------
+# MASTER SWITCH
+# ---------------------------------------------------------
+
+AI_ENABLED = True
+
+# ---------------------------------------------------------
+# PROVIDER
+# ---------------------------------------------------------
+
+AI_PROVIDER = "ollama"
+
+# ---------------------------------------------------------
+# MODEL
+# ---------------------------------------------------------
+
+AI_MODEL = "qwen3:8b"
+
+# ---------------------------------------------------------
+# CONNECTION
+# ---------------------------------------------------------
+
+OLLAMA_HOST = "http://localhost:11434"
+
+AI_TIMEOUT = 20
+
+AI_MAX_RETRIES = 2
+
+# ---------------------------------------------------------
+# RESPONSE
+# ---------------------------------------------------------
+
+AI_EXPECT_JSON = True
+
+AI_VALIDATE_RESPONSE = True
+
+# ---------------------------------------------------------
+# LOGGING
+# ---------------------------------------------------------
+
+AI_ENABLE_LOG = True
+
+AI_LOG_FOLDER = "logs"
+
+AI_LOG_FILE = "ai_reviewer.log"
+
+# ---------------------------------------------------------
+# PERFORMANCE
+# ---------------------------------------------------------
+
+SAVE_RAW_RESPONSE = True
+
+SAVE_PROMPT = False
+
+MEASURE_LATENCY = True
+
+# ---------------------------------------------------------
+# VERSION
+# ---------------------------------------------------------
+
+AI_VERSION = "1.0.0"
+============================================================
+FILE: scanners_v75\ai\ai_logger.py
+SIZE: 2562 bytes
+============================================================
+"""
+============================================================
+MEMEHUNTER V9 AI LOGGER
+------------------------------------------------------------
+Logging system for AI Reviewer
+============================================================
+"""
+
+
+import os
+import json
+import logging
+from datetime import datetime
+
+
+from .ai_config import (
+    AI_LOG_FOLDER,
+    AI_LOG_FILE,
+    AI_ENABLE_LOG
+)
+
+
+# ---------------------------------------------------------
+# Create log directory
+# ---------------------------------------------------------
+
+os.makedirs(
+    AI_LOG_FOLDER,
+    exist_ok=True
+)
+
+
+# ---------------------------------------------------------
+# Logger Setup
+# ---------------------------------------------------------
+
+logger = logging.getLogger(
+    "MemeHunter_AI"
+)
+
+
+if not logger.handlers:
+
+    logger.setLevel(logging.INFO)
+
+
+    file_handler = logging.FileHandler(
+        os.path.join(
+            AI_LOG_FOLDER,
+            AI_LOG_FILE
+        ),
+        encoding="utf-8"
+    )
+
+
+    formatter = logging.Formatter(
+        "%(asctime)s | %(levelname)s | %(message)s"
+    )
+
+
+    file_handler.setFormatter(
+        formatter
+    )
+
+
+    logger.addHandler(
+        file_handler
+    )
+
+
+# ---------------------------------------------------------
+# Public Functions
+# ---------------------------------------------------------
+
+
+def log_ai_event(
+    event: str,
+    data: dict
+):
+    """
+    General AI event logger.
+    """
+
+
+    if not AI_ENABLE_LOG:
+        return
+
+
+    try:
+
+        payload = {
+
+            "event": event,
+
+            "time": datetime.utcnow().isoformat(),
+
+            "data": data
+
+        }
+
+
+        logger.info(
+            json.dumps(
+                payload,
+                ensure_ascii=False
+            )
+        )
+
+
+    except Exception as e:
+
+        logger.error(
+            f"LOGGER ERROR: {e}"
+        )
+
+
+
+def log_ai_request(
+    prompt: str,
+    model: str
+):
+    """
+    Log AI request.
+    """
+
+
+    log_ai_event(
+        "AI_REQUEST",
+        {
+            "model": model,
+            "prompt": prompt
+        }
+    )
+
+
+
+def log_ai_response(
+    response: dict
+):
+    """
+    Log AI response.
+    """
+
+
+    log_ai_event(
+        "AI_RESPONSE",
+        response
+    )
+
+
+
+def log_ai_error(
+    error: str
+):
+    """
+    Log AI error.
+    """
+
+
+    log_ai_event(
+        "AI_ERROR",
+        {
+            "error": error
+        }
+    )
+============================================================
+FILE: scanners_v75\ai\ai_manager.py
+SIZE: 3146 bytes
+============================================================
+"""
+====================

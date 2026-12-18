@@ -1,241 +1,222 @@
 # ============================================================
-# MEMEHUNTER AI V2
-# BINANCE MARKET API
-# STABLE CONNECTION VERSION
+# MemeHunter V7.5
+# Market Data Engine
+#
+# Binance Klines
+# 24H
+# 15M
+# 3M   # ← تغییر از 5M به 3M
+# 1M
+#
+# FIXED: Changed 5M to 3M for faster detection
 # ============================================================
 
 
-import requests
-import time
-import pandas as pd
-
-
-from config import BINANCE_FUTURES_URL
+from api.binance_client import safe_request
 
 
 
+# ============================================================
+# GET KLINES
+# ============================================================
 
-
-# ------------------------------------------------------------
-# Safe Request
-# ------------------------------------------------------------
-
-def safe_request(url, params=None, retries=3):
-
-
-    for attempt in range(retries):
-
-        try:
-
-
-            response = requests.get(
-
-                url,
-
-                params=params,
-
-                timeout=8
-
-            )
-
-
-            response.raise_for_status()
-
-
-            return response.json()
-
-
-
-        except Exception as e:
-
-
-            print(
-
-                "API RETRY",
-
-                attempt + 1,
-
-                "/",
-
-                retries
-
-            )
-
-
-            time.sleep(2)
-
-
-
-    return None
-
-
-
-
-
-
-
-# ------------------------------------------------------------
-# Get Klines
-# ------------------------------------------------------------
 
 def get_klines(
-
         symbol,
-
-        interval="5m",
-
-        limit=100
-
+        interval,
+        limit=50
 ):
 
 
-    url = (
-
-        BINANCE_FUTURES_URL
-
-        +
-
-        "/fapi/v1/klines"
-
-    )
-
+    endpoint = "/fapi/v1/klines"
 
 
     params = {
 
-
         "symbol": symbol,
 
-
         "interval": interval,
-
 
         "limit": limit
 
     }
 
 
-
-
     data = safe_request(
 
-        url,
+        endpoint,
 
         params
 
     )
 
 
+    if not data:
 
-    if data is None:
-
-
-        print(
-
-            "KLINE FAILED:",
-
-            symbol
-
-        )
+        return []
 
 
-        return None
+    return data
 
 
 
+# ============================================================
+# CHANGE CALCULATOR
+# ============================================================
+
+
+def calculate_change(candles):
 
 
     try:
 
 
+        if len(candles) < 2:
 
-        df = pd.DataFrame(
+            return 0
 
-            data,
 
-            columns=[
 
-                "open_time",
+        first = float(candles[0][4])
 
-                "open",
+        last = float(candles[-1][4])
 
-                "high",
 
-                "low",
+        if first == 0:
 
-                "close",
+            return 0
 
-                "volume",
 
-                "close_time",
 
-                "quote_volume",
+        return round(
 
-                "trades",
+            ((last-first)/first)*100,
 
-                "taker_buy_base",
-
-                "taker_buy_quote",
-
-                "ignore"
-
-            ]
+            3
 
         )
 
 
+    except Exception:
+
+
+        return 0
 
 
 
-        numeric_columns = [
-
-            "open",
-
-            "high",
-
-            "low",
-
-            "close",
-
-            "volume",
-
-            "taker_buy_base",
-
-            "taker_buy_quote"
-
-        ]
+# ============================================================
+# MARKET CHANGES
+# ============================================================
 
 
+def get_market_changes(symbol):
 
 
+    result = {
 
-        for col in numeric_columns:
 
+        "24h":0,
 
-            df[col] = df[col].astype(float)
+        "15m":0,
+
+        "3m":0,   # ← تغییر از 5m به 3m
+
+        "1m":0
+
+    }
 
 
 
+    try:
 
-
-        return df
-
-
-
-
-
-    except Exception as e:
-
-
-        print(
-
-            "DATA ERROR:",
+        data = get_klines(
 
             symbol,
 
-            e
+            "1h",
+
+            24
 
         )
 
 
-        return None
+        result["24h"] = calculate_change(data)
+
+
+
+    except Exception:
+
+        pass
+
+
+
+    try:
+
+        data = get_klines(
+
+            symbol,
+
+            "15m",
+
+            10
+
+        )
+
+
+        result["15m"] = calculate_change(data)
+
+
+
+    except Exception:
+
+        pass
+
+
+
+    try:
+
+        data = get_klines(
+
+            symbol,
+
+            "3m",   # ← تغییر از 5m به 3m
+
+            10
+
+        )
+
+
+        result["3m"] = calculate_change(data)   # ← تغییر از 5m به 3m
+
+
+
+    except Exception:
+
+        pass
+
+
+
+    try:
+
+        data = get_klines(
+
+            symbol,
+
+            "1m",
+
+            10
+
+        )
+
+
+        result["1m"] = calculate_change(data)
+
+
+
+    except Exception:
+
+        pass
+
+
+
+    return result

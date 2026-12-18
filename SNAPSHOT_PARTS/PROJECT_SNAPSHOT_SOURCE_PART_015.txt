@@ -1,0 +1,5771 @@
+========================================
+MEMEHUNTER V9 AI MANAGER
+------------------------------------------------------------
+Main controller for AI Reviewer pipeline
+============================================================
+"""
+
+
+from .ai_config import (
+    AI_ENABLED,
+    AI_PROVIDER
+)
+
+
+from .ai_prompt import (
+    SYSTEM_PROMPT,
+    build_prompt
+)
+
+
+from .ai_parser import (
+    parse_ai_response
+)
+
+
+from .ai_models import (
+    AIReview
+)
+
+
+from .ai_logger import (
+    log_ai_request,
+    log_ai_response,
+    log_ai_error
+)
+
+
+from .providers.ollama_provider import (
+    OllamaProvider
+)
+
+
+
+class AIManager:
+    """
+    Main AI Controller
+    """
+
+
+    def __init__(self):
+
+        self.provider = None
+
+
+        if AI_PROVIDER == "ollama":
+
+            self.provider = OllamaProvider()
+
+
+
+    def review_signal(
+        self,
+        signal_data: dict
+    ) -> AIReview:
+        """
+        Review a MemeHunter signal.
+        """
+
+
+        # ---------------------------------
+        # AI Disabled
+        # ---------------------------------
+
+        if not AI_ENABLED:
+
+            return AIReview.failed(
+                "AI Disabled"
+            )
+
+
+        try:
+
+            # Build prompt
+
+            prompt = build_prompt(
+                signal_data
+            )
+
+
+            # Log request
+
+            log_ai_request(
+                prompt,
+                self.provider.model
+            )
+
+
+            # Call provider
+
+            result = self.provider.generate(
+                prompt,
+                SYSTEM_PROMPT
+            )
+
+
+            # Provider failed
+
+            if not result.get(
+                "success",
+                False
+            ):
+
+                log_ai_error(
+                    result.get(
+                        "error",
+                        "Unknown error"
+                    )
+                )
+
+
+                return AIReview.failed(
+                    result.get(
+                        "error",
+                        "AI Error"
+                    )
+                )
+
+
+
+            # Parse response
+
+            review = parse_ai_response(
+                result.get(
+                    "response",
+                    ""
+                )
+            )
+
+
+            # Metadata
+
+            review.provider = (
+                AI_PROVIDER
+            )
+
+            review.model = (
+                result.get(
+                    "model",
+                    ""
+                )
+            )
+
+            review.latency_ms = (
+                result.get(
+                    "latency_ms",
+                    0
+                )
+            )
+
+
+            # Log response
+
+            log_ai_response(
+                review.to_dict()
+            )
+
+
+            return review
+
+
+
+        except Exception as e:
+
+
+            log_ai_error(
+                str(e)
+            )
+
+
+            return AIReview.failed(
+                str(e)
+            )
+
+============================================================
+FILE: scanners_v75\ai\ai_models.py
+SIZE: 2843 bytes
+============================================================
+"""
+============================================================
+MEMEHUNTER V9 AI MODELS
+------------------------------------------------------------
+Standard data models for AI Reviewer
+============================================================
+"""
+
+from dataclasses import dataclass, field
+from typing import List, Optional
+from datetime import datetime
+
+
+@dataclass
+class AIReview:
+    """
+    Standard AI Review object.
+
+    Every AI Provider must return this object.
+    """
+
+    # -----------------------------------------
+    # Main Decision
+    # -----------------------------------------
+
+    approved: bool = False
+
+    confidence: int = 0
+
+    risk: str = "UNKNOWN"
+
+    summary: str = ""
+
+    # -----------------------------------------
+    # Analysis
+    # -----------------------------------------
+
+    pros: List[str] = field(default_factory=list)
+
+    cons: List[str] = field(default_factory=list)
+
+    warnings: List[str] = field(default_factory=list)
+
+    # -----------------------------------------
+    # Metadata
+    # -----------------------------------------
+
+    provider: str = ""
+
+    model: str = ""
+
+    latency_ms: int = 0
+
+    tokens: int = 0
+
+    prompt_version: str = "1.0"
+
+    timestamp: str = field(
+        default_factory=lambda: datetime.utcnow().isoformat()
+    )
+
+    # -----------------------------------------
+    # Status
+    # -----------------------------------------
+
+    success: bool = True
+
+    error: Optional[str] = None
+
+    raw_response: Optional[str] = None
+
+    # -----------------------------------------
+    # Helper Methods
+    # -----------------------------------------
+
+    def is_high_confidence(self) -> bool:
+        return self.confidence >= 80
+
+    def is_low_risk(self) -> bool:
+        return self.risk.upper() == "LOW"
+
+    def to_dict(self):
+        return {
+            "approved": self.approved,
+            "confidence": self.confidence,
+            "risk": self.risk,
+            "summary": self.summary,
+            "pros": self.pros,
+            "cons": self.cons,
+            "warnings": self.warnings,
+            "provider": self.provider,
+            "model": self.model,
+            "latency_ms": self.latency_ms,
+            "tokens": self.tokens,
+            "prompt_version": self.prompt_version,
+            "timestamp": self.timestamp,
+            "success": self.success,
+            "error": self.error,
+            "raw_response": self.raw_response,
+        }
+
+    @classmethod
+    def failed(cls, message: str):
+        """
+        Return failed review object.
+        """
+
+        return cls(
+            success=False,
+            approved=False,
+            confidence=0,
+            risk="UNKNOWN",
+            error=message,
+        )
+============================================================
+FILE: scanners_v75\ai\ai_parser.py
+SIZE: 1422 bytes
+============================================================
+"""
+============================================================
+MEMEHUNTER V9 AI PARSER
+------------------------------------------------------------
+Parse and validate AI JSON response
+============================================================
+"""
+
+import json
+import re
+
+from .ai_models import AIReview
+
+
+def extract_json(text: str) -> str:
+    """
+    Extract JSON object from model response.
+    """
+
+    if not text:
+        return ""
+
+    text = text.strip()
+
+    # Remove markdown blocks
+
+    text = text.replace("```json", "")
+    text = text.replace("```", "")
+    text = text.strip()
+
+    # Find first JSON object
+
+    match = re.search(r"\{.*\}", text, re.DOTALL)
+
+    if match:
+        return match.group(0)
+
+    return text
+
+
+def parse_ai_response(response: str) -> AIReview:
+    """
+    Parse Ollama response into AIReview object.
+    """
+
+    try:
+
+        json_text = extract_json(response)
+
+        data = json.loads(json_text)
+
+        return AIReview(
+            approved=data.get("approved", False),
+            confidence=int(data.get("confidence", 0)),
+            risk=data.get("risk", "UNKNOWN"),
+            summary=data.get("summary", ""),
+            pros=data.get("pros", []),
+            cons=data.get("cons", []),
+            raw_response=response,
+        )
+
+    except Exception as e:
+
+        return AIReview.failed(str(e))
+============================================================
+FILE: scanners_v75\ai\ai_prompt.py
+SIZE: 1673 bytes
+============================================================
+"""
+============================================================
+MEMEHUNTER V9 AI PROMPT
+------------------------------------------------------------
+Prompt Builder for Ollama AI Reviewer
+============================================================
+"""
+
+
+SYSTEM_PROMPT = """
+You are a Senior Cryptocurrency Futures Analyst.
+
+Your job is NOT to create trading signals.
+
+Your job is ONLY to REVIEW an already generated signal.
+
+You must NOT invent indicators.
+
+You must NOT change the Hunter Score.
+
+You must NOT change the Confidence.
+
+You must ONLY evaluate the quality of the signal.
+
+Return ONLY valid JSON.
+
+Never write explanations.
+
+Never write markdown.
+
+Never write code blocks.
+
+Never write additional text.
+
+The JSON schema MUST be:
+
+{
+    "approved": true,
+    "confidence": 90,
+    "risk": "LOW",
+    "summary": "short summary",
+    "pros": [
+        "...",
+        "..."
+    ],
+    "cons": [
+        "...",
+        "..."
+    ]
+}
+"""
+
+
+def build_prompt(signal_data: dict) -> str:
+    """
+    Build AI Prompt
+    """
+
+    prompt = f"""
+Review this trading signal.
+
+Signal Information
+
+Symbol:
+{signal_data.get("symbol")}
+
+Direction:
+{signal_data.get("direction")}
+
+Hunter Score:
+{signal_data.get("hunter_score")}
+
+Confidence:
+{signal_data.get("confidence")}
+
+Market Structure:
+{signal_data.get("market_structure")}
+
+Smart Money:
+{signal_data.get("smart_money")}
+
+Funding:
+{signal_data.get("funding")}
+
+Open Interest:
+{signal_data.get("open_interest")}
+
+Volume:
+{signal_data.get("volume")}
+
+Reason:
+{signal_data.get("reason")}
+
+Return ONLY JSON.
+"""
+
+    return prompt
+============================================================
+FILE: scanners_v75\ai\providers\__init__.py
+SIZE: 0 bytes
+============================================================
+
+============================================================
+FILE: scanners_v75\ai\providers\ollama_provider.py
+SIZE: 2260 bytes
+============================================================
+"""
+============================================================
+MEMEHUNTER V9 OLLAMA PROVIDER
+------------------------------------------------------------
+Communication layer between MemeHunter AI and Ollama
+============================================================
+"""
+
+
+import time
+import requests
+
+
+from ..ai_config import (
+    OLLAMA_HOST,
+    AI_MODEL,
+    AI_TIMEOUT,
+    AI_MAX_RETRIES
+)
+
+
+class OllamaProvider:
+    """
+    Ollama Local Model Provider
+    """
+
+
+    def __init__(self):
+
+        self.host = OLLAMA_HOST
+        self.model = AI_MODEL
+        self.timeout = AI_TIMEOUT
+        self.max_retries = AI_MAX_RETRIES
+
+
+    def generate(self, prompt: str, system_prompt: str = "") -> dict:
+        """
+        Send prompt to Ollama and return response.
+        """
+
+        url = f"{self.host}/api/generate"
+
+
+        payload = {
+
+            "model": self.model,
+
+            "prompt": prompt,
+
+            "system": system_prompt,
+
+            "stream": False,
+
+            "format": "json",
+
+        }
+
+
+        last_error = None
+
+
+        for attempt in range(self.max_retries + 1):
+
+            try:
+
+                start = time.time()
+
+
+                response = requests.post(
+                    url,
+                    json=payload,
+                    timeout=self.timeout
+                )
+
+
+                response.raise_for_status()
+
+
+                data = response.json()
+
+
+                latency = int(
+                    (time.time() - start) * 1000
+                )
+
+
+                return {
+
+                    "success": True,
+
+                    "response": data.get(
+                        "response",
+                        ""
+                    ),
+
+                    "latency_ms": latency,
+
+                    "model": self.model,
+
+                    "error": None
+
+                }
+
+
+            except Exception as e:
+
+                last_error = str(e)
+
+                time.sleep(1)
+
+
+
+        return {
+
+            "success": False,
+
+            "response": "",
+
+            "latency_ms": 0,
+
+            "model": self.model,
+
+            "error": last_error
+
+        }
+============================================================
+FILE: scanners_v75\ai_signal_adapter.py
+SIZE: 3322 bytes
+============================================================
+"""
+============================================================
+MEMEHUNTER V9 AI SIGNAL ADAPTER
+------------------------------------------------------------
+Convert MemeHunter pipeline output into AI Reviewer format
+
+IMPORTANT:
+- AI does NOT change decisions
+- AI does NOT modify Hunter Score
+- AI only reviews final signal
+============================================================
+"""
+
+
+def build_ai_signal(
+        symbol,
+        hunter,
+        decision,
+        smart_money
+):
+    """
+    Build clean signal payload for AI Reviewer.
+    """
+
+
+    if not isinstance(hunter, dict):
+        hunter = {}
+
+
+    if not isinstance(decision, dict):
+        decision = {}
+
+
+    if not isinstance(smart_money, dict):
+        smart_money = {}
+
+
+
+    sm_direction = smart_money.get(
+        "direction",
+        "NEUTRAL"
+    )
+
+
+    sm_confidence = smart_money.get(
+        "confidence",
+        0
+    )
+
+
+    sm_reasons = smart_money.get(
+        "reasons",
+        []
+    )
+
+
+
+    smart_money_summary = {
+
+        "direction": sm_direction,
+
+        "confidence": sm_confidence,
+
+        "reasons": sm_reasons
+
+    }
+
+
+
+    return {
+
+
+        "symbol": symbol,
+
+
+        "direction":
+            decision.get(
+                "direction",
+                "WATCH"
+            ),
+
+
+        "hunter_score":
+            hunter.get(
+                "total_score",
+                0
+            ),
+
+
+        "market_score":
+            hunter.get(
+                "market_score",
+                hunter.get(
+                    "market_structure",
+                    {}
+                ).get(
+                    "score",
+                    0
+                )
+            ),
+
+
+        "derivatives_score":
+            hunter.get(
+                "derivatives_score",
+                hunter.get(
+                    "derivatives",
+                    {}
+                ).get(
+                    "score",
+                    0
+                )
+            ),
+
+
+        "exhaustion_score":
+            hunter.get(
+                "exhaustion",
+                {}
+            ).get(
+                "score",
+                0
+            ),
+
+
+        "confidence":
+            decision.get(
+                "confidence",
+                0
+            ),
+
+
+        "signal_level":
+            decision.get(
+                "signal_level",
+                "NO_SIGNAL"
+            ),
+
+
+        "smart_money":
+            smart_money_summary,
+
+
+        "votes":
+            decision.get(
+                "votes",
+                []
+            ),
+
+
+        "reason":
+            "MemeHunter Decision Engine output review"
+
+    }
+
+
+
+# ============================================================
+# COMPATIBILITY FOR MAIN_V75 AI LAYER
+# ============================================================
+
+def build_ai_signal_context(
+        symbol,
+        hunter,
+        decision,
+        smart_money
+):
+    """
+    Compatibility wrapper.
+    Used by main_v75.py AI Reviewer layer.
+
+    AI remains reviewer only.
+    No decision modification.
+    """
+
+    return build_ai_signal(
+        symbol,
+        hunter,
+        decision,
+        smart_money
+    )
+============================================================
+FILE: scanners_v75\debug_engine.py
+SIZE: 1330 bytes
+============================================================
+# ============================================================
+# MemeHunter V7.5
+# Debug Engine
+# ============================================================
+
+"""
+Debug only.
+Shows real data entering V7.5 pipeline.
+No scoring.
+"""
+
+
+def print_debug(
+        symbol,
+        data,
+        market,
+        derivatives,
+        scores
+):
+
+
+    print()
+
+    print("=" * 50)
+
+    print(symbol)
+
+    print("=" * 50)
+
+
+    print()
+
+    print("MARKET DATA")
+
+    print("-" * 30)
+
+
+    print(
+        "24H:",
+        market.get("24h", 0)
+    )
+
+
+    print(
+        "15M:",
+        market.get("15m", 0)
+    )
+
+
+    print(
+        "5M:",
+        market.get("5m", 0)
+    )
+
+
+    print(
+        "1M:",
+        market.get("1m", 0)
+    )
+
+
+
+    print()
+
+    print("DERIVATIVES")
+
+    print("-" * 30)
+
+
+    print(
+        "OI:",
+        data.get("oi_change", 0)
+    )
+
+
+    print(
+        "Volume:",
+        data.get("volume", {})
+    )
+
+
+    print(
+        "Funding:",
+        data.get("funding", 0)
+    )
+
+
+
+    print()
+
+    print("DERIVATIVE SCORE")
+
+    print("-" * 30)
+
+
+    print(
+        derivatives
+    )
+
+
+
+    print()
+
+    print("FINAL SCORE")
+
+    print("-" * 30)
+
+
+    print(
+        scores
+    )
+
+
+    print("=" * 50)
+
+============================================================
+FILE: scanners_v75\debug_score.py
+SIZE: 1463 bytes
+============================================================
+# ============================================================
+# MemeHunter V7.5
+# Debug Score Engine
+# ============================================================
+
+
+def print_debug_score(
+        symbol,
+        structure,
+        derivatives,
+        final
+):
+
+
+    print()
+
+    print("=" * 60)
+
+    print(
+
+        symbol,
+
+        "SCORE DEBUG"
+
+    )
+
+    print("=" * 60)
+
+
+
+    print()
+
+    print("MARKET STRUCTURE")
+
+    print("-" * 30)
+
+
+    for key, value in structure.items():
+
+        print(
+
+            key,
+
+            ":",
+
+            value
+
+        )
+
+
+
+    print()
+
+    print("DERIVATIVES")
+
+    print("-" * 30)
+
+
+
+    for key, value in derivatives.items():
+
+        print(
+
+            key,
+
+            ":",
+
+            value
+
+        )
+
+
+
+    print()
+
+    print("FINAL SCORE")
+
+    print("-" * 30)
+
+
+
+    for direction in [
+
+        "long",
+
+        "short"
+
+    ]:
+
+
+        data = final.get(
+
+            direction,
+
+            {}
+
+        )
+
+
+        print()
+
+        print(
+
+            direction.upper()
+
+        )
+
+
+        print(
+
+            "Total:",
+
+            data.get(
+
+                "total",
+
+                0
+
+            )
+
+        )
+
+
+
+        print(
+
+            "Details:",
+
+            data.get(
+
+                "details",
+
+                {})
+
+        )
+
+
+    print("=" * 60)
+============================================================
+FILE: scanners_v75\decision_engine.py
+SIZE: 7161 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V9
+# DECISION ENGINE V2
+#
+# SMART MONEY CONFIRMATION LAYER
+#
+# SAFE VERSION
+#
+# - Compatible with v75_pipeline.py
+# - Exposes calculate_direction()
+# - Smart Money only confirmation
+# - No Hunter Score modification
+# - No Strategy change
+#
+# ============================================================
+
+
+# ============================================================
+# NORMAL VOTE SCORE
+# ============================================================
+
+
+def calculate_vote_score(vote):
+
+    if not isinstance(vote, dict):
+        return 0, 0
+
+
+    direction = vote.get(
+        "direction",
+        "NEUTRAL"
+    )
+
+
+    try:
+        strength = float(
+            vote.get(
+                "strength",
+                0
+            )
+        )
+    except:
+        strength = 0
+
+
+    try:
+        weight = float(
+            vote.get(
+                "weight",
+                1
+            )
+        )
+    except:
+        weight = 1
+
+
+    score = strength * weight
+
+
+    if direction == "LONG":
+        return score, 0
+
+
+    if direction == "SHORT":
+        return 0, score
+
+
+    return 0, 0
+
+
+
+
+# ============================================================
+# SMART MONEY VALIDATION
+# ============================================================
+
+
+def validate_smart_money(vote):
+
+    if not isinstance(vote, dict):
+        return False
+
+
+    if vote.get(
+        "module"
+    ) != "SMART_MONEY":
+
+        return False
+
+
+    direction = vote.get(
+        "direction",
+        "NEUTRAL"
+    )
+
+
+    if direction not in (
+        "LONG",
+        "SHORT"
+    ):
+
+        return False
+
+
+    try:
+
+        confidence = float(
+            vote.get(
+                "confidence",
+                0
+            )
+        )
+
+    except:
+
+        confidence = 0
+
+
+
+    return confidence > 0
+
+
+
+
+# ============================================================
+# SMART MONEY ANALYSIS
+# ============================================================
+
+
+def analyze_smart_money(vote):
+
+
+    result = {
+
+        "confirmed": False,
+
+        "conflict": False,
+
+        "bonus": 0,
+
+        "reasons": []
+
+    }
+
+
+
+    if not validate_smart_money(vote):
+
+        return result
+
+
+
+    try:
+
+        confidence = float(
+            vote.get(
+                "confidence",
+                0
+            )
+        )
+
+    except:
+
+        confidence = 0
+
+
+
+    reasons = vote.get(
+        "reasons",
+        []
+    )
+
+
+    if isinstance(
+        reasons,
+        list
+    ):
+
+        result["reasons"].extend(
+            reasons
+        )
+
+
+
+    if confidence >= 70:
+
+        result["bonus"] = 10
+
+        result["confirmed"] = True
+
+
+
+    elif confidence >= 40:
+
+        result["bonus"] = 5
+
+        result["confirmed"] = True
+
+
+
+    return result
+
+
+
+
+# ============================================================
+# CONFIDENCE CALCULATION
+# ============================================================
+
+
+def calculate_confidence(
+        long_score,
+        short_score
+):
+
+
+    total = (
+        long_score
+        +
+        short_score
+    )
+
+
+    if total <= 0:
+
+        return 0
+
+
+
+    return round(
+
+        abs(
+            long_score - short_score
+        )
+        /
+        total
+        *
+        100,
+
+        2
+
+    )
+
+
+
+
+# ============================================================
+# MAIN DECISION ENGINE
+# ============================================================
+
+
+def calculate_direction(votes):
+
+
+    long_score = 0
+
+    short_score = 0
+
+
+    smart_money = None
+
+
+    processed = []
+
+
+
+    if not isinstance(
+        votes,
+        list
+    ):
+
+        votes = []
+
+
+
+    for vote in votes:
+
+
+
+        if not isinstance(
+            vote,
+            dict
+        ):
+
+            continue
+
+
+
+        if vote.get(
+            "module"
+        ) == "SMART_MONEY":
+
+
+            smart_money = vote
+
+            continue
+
+
+
+        long_part, short_part = calculate_vote_score(
+            vote
+        )
+
+
+        long_score += long_part
+
+        short_score += short_part
+
+
+        processed.append(
+            vote
+        )
+
+
+
+
+    # ========================================================
+    # BASE DIRECTION
+    # ========================================================
+
+
+    if long_score > short_score:
+
+        direction = "LONG"
+
+
+    elif short_score > long_score:
+
+        direction = "SHORT"
+
+
+    else:
+
+        direction = "WATCH"
+
+
+
+
+    confidence = calculate_confidence(
+
+        long_score,
+
+        short_score
+
+    )
+
+
+
+
+    # ========================================================
+    # SMART MONEY CONFIRMATION
+    # ========================================================
+
+
+    smart_analysis = analyze_smart_money(
+
+        smart_money
+
+    )
+
+
+
+    if smart_money:
+
+
+        sm_direction = smart_money.get(
+
+            "direction",
+
+            "NEUTRAL"
+
+        )
+
+
+
+        if sm_direction == direction:
+
+
+            confidence += smart_analysis.get(
+
+                "bonus",
+
+                0
+
+            )
+
+
+            smart_analysis["confirmed"] = True
+
+
+            smart_analysis["reasons"].append(
+
+                "SMART_MONEY_CONFIRMED"
+
+            )
+
+
+
+        elif direction in (
+
+            "LONG",
+
+            "SHORT"
+
+        ):
+
+
+            smart_analysis["conflict"] = True
+
+
+            smart_analysis["reasons"].append(
+
+                "SMART_MONEY_CONFLICT"
+
+            )
+
+
+
+        processed.append(
+
+            smart_money
+
+        )
+
+
+
+
+    confidence = min(
+
+        confidence,
+
+        100
+
+    )
+
+
+
+
+    # ========================================================
+    # SIGNAL LEVEL
+    # ========================================================
+
+
+    if confidence >= 85:
+
+        level = "ELITE"
+
+
+    elif confidence >= 70:
+
+        level = "STRONG"
+
+
+    elif confidence >= 55:
+
+        level = "WATCH"
+
+
+    else:
+
+        level = "NO_SIGNAL"
+
+
+
+
+    return {
+
+
+        "direction":
+
+            direction,
+
+
+        "confidence":
+
+            round(
+
+                confidence,
+
+                2
+
+            ),
+
+
+        "signal_level":
+
+            level,
+
+
+        "bullish_score":
+
+            round(
+
+                long_score,
+
+                2
+
+            ),
+
+
+        "bearish_score":
+
+            round(
+
+                short_score,
+
+                2
+
+            ),
+
+
+        "smart_money":
+
+            smart_money,
+
+
+        "smart_money_analysis":
+
+            smart_analysis,
+
+
+        "votes":
+
+            processed
+
+    }
+
+
+
+# ============================================================
+# END
+# ============================================================
+============================================================
+FILE: scanners_v75\derivatives_engine.py
+SIZE: 5090 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V8.4
+# Derivatives Engine
+#
+# Calibrated
+#
+# OI        = 15
+# Volume    = 10
+# Funding   = 5
+#
+# Total     = 30
+#
+# Fix:
+# - Direction aware OI
+# - Harder volume scoring
+# - Funding normalization
+#
+# ============================================================
+
+
+def clamp(
+        value,
+        minimum,
+        maximum
+):
+
+    return max(
+        minimum,
+        min(value, maximum)
+    )
+
+
+
+# ============================================================
+# SCORE
+# ============================================================
+
+
+def score_oi(
+        oi_change,
+        oi_momentum
+):
+
+
+    oi_change=float(
+        oi_change
+    )
+
+    oi_momentum=float(
+        oi_momentum
+    )
+
+
+    strength = (
+
+        oi_change * 2
+
+        +
+
+        oi_momentum * 1
+
+    )
+
+
+    return round(
+
+        clamp(
+            abs(strength),
+            0,
+            15
+        ),
+
+        2
+
+    )
+
+
+
+
+
+def score_volume(
+
+        volume_ratio,
+
+        acceleration
+
+):
+
+
+    volume_ratio=float(
+        volume_ratio
+    )
+
+    acceleration=float(
+        acceleration
+    )
+
+
+
+    score=0
+
+
+
+    if volume_ratio >= 3:
+
+        score += 8
+
+
+    elif volume_ratio >= 2:
+
+        score += 6
+
+
+    elif volume_ratio >= 1.5:
+
+        score += 4
+
+
+    elif volume_ratio >= 1.2:
+
+        score += 2
+
+
+
+    if acceleration > 10:
+
+        score += 2
+
+
+
+    return round(
+
+        clamp(
+            score,
+            0,
+            10
+        ),
+
+        2
+
+    )
+
+
+
+
+
+def score_funding(
+        funding
+):
+
+
+    funding=float(
+        funding
+    )
+
+
+    value=abs(
+        funding
+    )
+
+
+
+    if value >= 0.001:
+
+        return 5
+
+
+    if value >= 0.0005:
+
+        return 3
+
+
+    if value >= 0.0002:
+
+        return 1
+
+
+    return 0
+
+
+
+
+
+# ============================================================
+# VOTES
+# ============================================================
+
+
+def create_vote(
+
+        module,
+
+        direction,
+
+        strength,
+
+        weight
+
+):
+
+
+    return {
+
+
+        "module":module,
+
+
+        "direction":direction,
+
+
+        "strength":round(
+
+            clamp(
+                strength,
+                0,
+                10
+            ),
+
+            2
+
+        ),
+
+
+        "weight":weight
+
+    }
+
+
+
+
+
+def vote_oi(
+
+        oi_change,
+
+        oi_momentum
+
+):
+
+
+    value=(
+
+        float(oi_change)
+
+        +
+
+        float(oi_momentum)
+
+    )
+
+
+    strength=abs(value)*2
+
+
+
+    if value > 0:
+
+        direction="LONG"
+
+
+    elif value < 0:
+
+        direction="SHORT"
+
+
+    else:
+
+        direction="NEUTRAL"
+
+
+
+    return create_vote(
+
+        "OI",
+
+        direction,
+
+        strength,
+
+        15
+
+    )
+
+
+
+
+
+def vote_volume(
+
+        volume_ratio,
+
+        acceleration
+
+):
+
+
+    value=float(
+        volume_ratio
+    )
+
+
+    if acceleration > 0:
+
+        direction="LONG"
+
+
+    elif acceleration < 0:
+
+        direction="SHORT"
+
+
+    else:
+
+        direction="NEUTRAL"
+
+
+
+    return create_vote(
+
+        "Volume",
+
+        direction,
+
+        abs(value-1)*5,
+
+        10
+
+    )
+
+
+
+
+
+def vote_funding(
+
+        funding
+
+):
+
+
+    funding=float(
+        funding
+    )
+
+
+
+    if funding < 0:
+
+        direction="LONG"
+
+
+    elif funding > 0:
+
+        direction="SHORT"
+
+
+    else:
+
+        direction="NEUTRAL"
+
+
+
+    return create_vote(
+
+        "Funding",
+
+        direction,
+
+        abs(funding)*5000,
+
+        5
+
+    )
+
+
+
+
+
+# ============================================================
+# MAIN
+# ============================================================
+
+
+def calculate_derivatives_score(
+
+        oi_change,
+
+        oi_momentum,
+
+        volume_ratio,
+
+        acceleration,
+
+        funding
+
+):
+
+
+    oi_score=score_oi(
+
+        oi_change,
+
+        oi_momentum
+
+    )
+
+
+    volume_score=score_volume(
+
+        volume_ratio,
+
+        acceleration
+
+    )
+
+
+    funding_score=score_funding(
+
+        funding
+
+    )
+
+
+
+    total=clamp(
+
+        oi_score
+        +
+        volume_score
+        +
+        funding_score,
+
+        0,
+
+        30
+
+    )
+
+
+
+    return {
+
+
+        "score":round(
+            total,
+            2
+        ),
+
+
+        "max":30,
+
+
+        "details":{
+
+
+            "oi":oi_score,
+
+
+            "volume":volume_score,
+
+
+            "funding":funding_score
+
+
+        },
+
+
+        "votes":[
+
+
+            vote_oi(
+                oi_change,
+                oi_momentum
+            ),
+
+
+            vote_volume(
+                volume_ratio,
+                acceleration
+            ),
+
+
+            vote_funding(
+                funding
+            )
+
+
+        ]
+
+    }
+============================================================
+FILE: scanners_v75\early_hunter.py
+SIZE: 5726 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V8.9
+# EARLY HUNTER ENGINE
+#
+# Purpose:
+# Detect early reversal opportunities
+#
+# LONG:
+# Oversold dump exhaustion
+#
+# SHORT:
+# Pump exhaustion
+#
+# Does NOT override main engine
+# Adds confirmation layer only
+# ============================================================
+
+
+
+def safe_float(value):
+
+    try:
+        return float(value or 0)
+
+    except:
+
+        return 0
+
+
+
+
+# ============================================================
+# PUMP EXHAUSTION DETECTION
+# ============================================================
+
+
+def detect_pump_exhaustion(data):
+
+
+    score = 0
+
+    reasons = []
+
+
+
+    momentum = data.get(
+        "momentum",
+        {}
+    )
+
+
+    change_24h = safe_float(
+        momentum.get(
+            "24h",
+            0
+        )
+    )
+
+
+    change_15m = safe_float(
+        momentum.get(
+            "15m",
+            0
+        )
+    )
+
+
+    change_5m = safe_float(
+        momentum.get(
+            "5m",
+            0
+        )
+    )
+
+
+
+    volume = data.get(
+        "volume",
+        {}
+    )
+
+
+
+    acceleration = safe_float(
+        volume.get(
+            "acceleration",
+            0
+        )
+    )
+
+
+
+    # -----------------------------
+    # Strong pump
+    # -----------------------------
+
+
+    if change_24h >= 20:
+
+        score += 30
+
+        reasons.append(
+            "Strong 24H pump"
+        )
+
+
+
+    elif change_24h >= 10:
+
+        score += 15
+
+
+
+    # -----------------------------
+    # Momentum weakening
+    # -----------------------------
+
+
+    if change_5m < change_15m:
+
+        score += 25
+
+        reasons.append(
+            "5M momentum fading"
+        )
+
+
+
+    # -----------------------------
+    # Volume exhaustion
+    # -----------------------------
+
+
+    if acceleration < 0:
+
+        score += 20
+
+        reasons.append(
+            "Volume acceleration dropping"
+        )
+
+
+
+    # -----------------------------
+    # Over extension
+    # -----------------------------
+
+
+    if change_15m >= 5:
+
+        score += 15
+
+        reasons.append(
+            "Short term extension"
+        )
+
+
+
+    return {
+
+        "score": min(score,100),
+
+        "direction":"SHORT",
+
+        "reasons":reasons
+
+    }
+
+
+
+
+
+# ============================================================
+# DUMP EXHAUSTION DETECTION
+# ============================================================
+
+
+def detect_dump_exhaustion(data):
+
+
+    score = 0
+
+    reasons = []
+
+
+
+    momentum = data.get(
+        "momentum",
+        {}
+    )
+
+
+    change_24h = safe_float(
+        momentum.get(
+            "24h",
+            0
+        )
+    )
+
+
+    change_15m = safe_float(
+        momentum.get(
+            "15m",
+            0
+        )
+    )
+
+
+    change_5m = safe_float(
+        momentum.get(
+            "5m",
+            0
+        )
+    )
+
+
+
+    volume = data.get(
+        "volume",
+        {}
+    )
+
+
+
+    acceleration = safe_float(
+        volume.get(
+            "acceleration",
+            0
+        )
+    )
+
+
+
+    # -----------------------------
+    # Heavy dump
+    # -----------------------------
+
+
+    if change_24h <= -20:
+
+        score += 30
+
+        reasons.append(
+            "Heavy dump"
+        )
+
+
+    elif change_24h <= -10:
+
+        score += 15
+
+
+
+    # -----------------------------
+    # Selling pressure fading
+    # -----------------------------
+
+
+    if change_5m > change_15m:
+
+        score += 25
+
+        reasons.append(
+            "Selling pressure fading"
+        )
+
+
+
+    # -----------------------------
+    # Volume recovery
+    # -----------------------------
+
+
+    if acceleration > 0:
+
+        score += 20
+
+        reasons.append(
+            "Volume recovery"
+        )
+
+
+
+    # -----------------------------
+    # Short term recovery
+    # -----------------------------
+
+
+    if change_5m > 0:
+
+        score += 15
+
+        reasons.append(
+            "5M reversal attempt"
+        )
+
+
+
+    return {
+
+
+        "score":min(score,100),
+
+
+        "direction":"LONG",
+
+
+        "reasons":reasons
+
+
+    }
+
+
+
+
+
+# ============================================================
+# MAIN EARLY HUNTER
+# ============================================================
+
+
+def calculate_early_hunter(
+
+        data,
+
+        market_structure=None,
+
+        derivatives=None
+
+):
+
+
+    try:
+
+
+        pump = detect_pump_exhaustion(
+
+            data
+
+        )
+
+
+        dump = detect_dump_exhaustion(
+
+            data
+
+        )
+
+
+
+        if pump["score"] > dump["score"]:
+
+
+            result = pump
+
+
+
+        else:
+
+
+            result = dump
+
+
+
+
+        # ÙÙ‚Ø· Ø³ÛŒÚ¯Ù†Ø§Ù„ Ù‡Ø§ÛŒ Ù‚Ø§Ø¨Ù„ ØªÙˆØ¬Ù‡
+
+
+        if result["score"] < 40:
+
+
+            return {
+
+
+                "signal":"NONE",
+
+                "score":result["score"],
+
+                "direction":"NEUTRAL",
+
+                "reasons":[]
+
+
+            }
+
+
+
+
+        return {
+
+
+            "signal":"EARLY",
+
+            "score":result["score"],
+
+            "direction":result["direction"],
+
+            "reasons":result["reasons"]
+
+
+        }
+
+
+
+    except Exception as e:
+
+
+        print(
+
+            "EARLY HUNTER ERROR:",
+
+            e
+
+        )
+
+
+        return {
+
+
+            "signal":"NONE",
+
+            "score":0,
+
+            "direction":"NEUTRAL",
+
+            "reasons":[]
+
+
+        }
+============================================================
+FILE: scanners_v75\early_reversal_engine.py
+SIZE: 6423 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V8.11
+# EARLY REVERSAL ENGINE
+#
+# Detect early LONG / SHORT reversal
+# Additional layer only
+#
+# ============================================================
+
+
+def safe_float(value):
+
+    try:
+        return float(value or 0)
+
+    except:
+
+        return 0
+
+
+
+# ============================================================
+# SHORT EARLY ENGINE
+# ============================================================
+
+
+def calculate_short_early(data):
+
+
+    score = 0
+
+    reasons = []
+
+
+    momentum = data.get(
+        "momentum",
+        {}
+    )
+
+
+    volume = data.get(
+        "volume",
+        {}
+    )
+
+
+    m24 = safe_float(
+        momentum.get(
+            "24h",
+            0
+        )
+    )
+
+    m15 = safe_float(
+        momentum.get(
+            "15m",
+            0
+        )
+    )
+
+    m5 = safe_float(
+        momentum.get(
+            "5m",
+            0
+        )
+    )
+
+    m1 = safe_float(
+        momentum.get(
+            "1m",
+            0
+        )
+    )
+
+
+    oi = safe_float(
+        data.get(
+            "oi_change",
+            0
+        )
+    )
+
+
+    funding = safe_float(
+        data.get(
+            "funding",
+            0
+        )
+    )
+
+
+    volume_ratio = safe_float(
+        volume.get(
+            "volume_ratio",
+            0
+        )
+    )
+
+
+
+    # Pump exhaustion
+
+    if m24 >= 15:
+
+        score += 25
+
+        reasons.append(
+            "24H Strong Pump Exhaustion"
+        )
+
+
+
+    elif m24 >= 10:
+
+        score += 15
+
+        reasons.append(
+            "24H Pump Exhaustion"
+        )
+
+
+
+    # 15M weakness
+
+    if m15 < 0:
+
+        score += 15
+
+        reasons.append(
+            "15M Weakness"
+        )
+
+
+
+    # 5M reversal
+
+    if m5 < 0:
+
+        score += 20
+
+        reasons.append(
+            "5M Bearish Reversal"
+        )
+
+
+
+    # 1M trigger
+
+    if m1 < 0:
+
+        score += 15
+
+        reasons.append(
+            "1M Momentum Flip"
+        )
+
+
+
+    # Volume loss
+
+    if volume_ratio < 1:
+
+        score += 10
+
+        reasons.append(
+            "Volume Weakness"
+        )
+
+
+
+    # OI trap
+
+    if oi > 0 and m5 < 0:
+
+        score += 15
+
+        reasons.append(
+            "OI Rising + Price Weak"
+        )
+
+
+
+    # Long crowding
+
+    if funding > 0.0003:
+
+        score += 5
+
+        reasons.append(
+            "Positive Funding"
+        )
+
+
+
+    return {
+
+        "direction": "SHORT",
+
+        "score": min(
+            score,
+            100
+        ),
+
+        "reasons": reasons
+
+    }
+
+
+
+
+# ============================================================
+# LONG EARLY ENGINE
+# ============================================================
+
+
+def calculate_long_early(data):
+
+
+    score = 0
+
+    reasons = []
+
+
+    momentum = data.get(
+        "momentum",
+        {}
+    )
+
+
+    volume = data.get(
+        "volume",
+        {}
+    )
+
+
+    m24 = safe_float(
+        momentum.get(
+            "24h",
+            0
+        )
+    )
+
+    m15 = safe_float(
+        momentum.get(
+            "15m",
+            0
+        )
+    )
+
+    m5 = safe_float(
+        momentum.get(
+            "5m",
+            0
+        )
+    )
+
+    m1 = safe_float(
+        momentum.get(
+            "1m",
+            0
+        )
+    )
+
+
+    oi = safe_float(
+        data.get(
+            "oi_change",
+            0
+        )
+    )
+
+
+    funding = safe_float(
+        data.get(
+            "funding",
+            0
+        )
+    )
+
+
+    volume_ratio = safe_float(
+        volume.get(
+            "volume_ratio",
+            0
+        )
+    )
+
+
+
+    # Need real dump first
+
+    if m24 <= -15:
+
+        score += 25
+
+        reasons.append(
+            "24H Strong Dump Exhaustion"
+        )
+
+
+    elif m24 <= -10:
+
+        score += 15
+
+        reasons.append(
+            "24H Dump Exhaustion"
+        )
+
+
+    else:
+
+        # Ø¨Ø¯ÙˆÙ† Dump Ø§Ø¬Ø§Ø²Ù‡ LONG Ù‚ÙˆÛŒ Ù†Ù…ÛŒâ€ŒØ¯Ù‡ÛŒÙ…
+
+        return {
+
+            "direction": "LONG",
+
+            "score": 0,
+
+            "reasons": []
+
+        }
+
+
+
+    # 15M recovery
+
+    if m15 > 0:
+
+        score += 15
+
+        reasons.append(
+            "15M Recovery"
+        )
+
+
+
+    # 5M reversal
+
+    if m5 > 0:
+
+        score += 20
+
+        reasons.append(
+            "5M Bullish Reversal"
+        )
+
+
+
+    # 1M trigger
+
+    if m1 > 0:
+
+        score += 10
+
+        reasons.append(
+            "1M Momentum Flip"
+        )
+
+
+
+    # Volume
+
+    if volume_ratio > 1:
+
+        score += 10
+
+        reasons.append(
+            "Volume Recovery"
+        )
+
+
+
+    # OI
+
+    if oi > 0:
+
+        score += 10
+
+        reasons.append(
+            "OI Increasing"
+        )
+
+
+
+    # Funding
+
+    if funding < -0.0003:
+
+        score += 5
+
+        reasons.append(
+            "Negative Funding"
+        )
+
+
+
+    return {
+
+        "direction": "LONG",
+
+        "score": min(
+            score,
+            100
+        ),
+
+        "reasons": reasons
+
+    }
+
+
+
+
+# ============================================================
+# MAIN
+# ============================================================
+
+
+def calculate_early_reversal(data):
+
+
+    short = calculate_short_early(
+        data
+    )
+
+
+    long = calculate_long_early(
+        data
+    )
+
+
+
+    # Ø§ÙˆÙ„ÙˆÛŒØª SHORT Ø¯Ø± Ø´Ø±Ø§ÛŒØ· Pump
+
+    if short["score"] >= 70:
+
+        result = short
+
+
+    elif long["score"] >= short["score"]:
+
+        result = long
+
+
+    else:
+
+        result = short
+
+
+
+    if result["score"] < 70:
+
+
+        return {
+
+            "signal": False,
+
+            "score": result["score"],
+
+            "direction": "NONE",
+
+            "reasons": result["reasons"]
+
+        }
+
+
+
+    return {
+
+        "signal": True,
+
+        "signal_type": "EARLY",
+
+        "direction": result["direction"],
+
+        "early_score": result["score"],
+
+        "reasons": result["reasons"]
+
+    }
+
+
+
+# ============================================================
+# END
+# ============================================================
+============================================================
+FILE: scanners_v75\exhaustion_engine.py
+SIZE: 5528 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V8.5
+# EXHAUSTION ENGINE
+#
+# Purpose:
+#
+# Detect:
+#   Pump Exhaustion
+#   Dump Exhaustion
+#
+# Designed for:
+# Meme coin reversal hunting
+#
+# Output:
+#
+# LONG / SHORT / NEUTRAL vote
+#
+# ============================================================
+
+
+
+def clamp(
+        value,
+        minimum,
+        maximum
+):
+
+    return max(
+        minimum,
+        min(
+            value,
+            maximum
+        )
+    )
+
+
+
+
+# ============================================================
+# VOTE CREATOR
+# ============================================================
+
+
+def create_vote(
+
+        direction,
+
+        strength,
+
+        reason
+
+):
+
+
+    return {
+
+
+        "module":
+
+            "Exhaustion",
+
+
+        "direction":
+
+            direction,
+
+
+        "strength":
+
+            round(
+
+                clamp(
+
+                    strength,
+
+                    0,
+
+                    10
+
+                ),
+
+                2
+
+            ),
+
+
+        "weight":
+
+            25,
+
+
+        "reason":
+
+            reason
+
+    }
+
+
+
+
+
+# ============================================================
+# PUMP EXHAUSTION
+# ============================================================
+
+
+def check_pump_exhaustion(
+
+        change_24h,
+
+        change_15m,
+
+        change_5m,
+
+        change_1m,
+
+        oi_change,
+
+        volume_ratio,
+
+        funding
+
+):
+
+
+    score = 0
+
+
+    reasons = []
+
+
+
+    # Large previous pump
+
+    if change_24h >= 20:
+
+        score += 3
+
+        reasons.append(
+            "Large Pump"
+        )
+
+
+    elif change_24h >= 10:
+
+        score += 2
+
+
+
+    # Momentum slowing
+
+    if (
+
+        change_5m < change_15m
+
+        and
+
+        change_1m < change_5m
+
+    ):
+
+        score += 3
+
+        reasons.append(
+            "Momentum Weakening"
+        )
+
+
+
+    # OI crowded
+
+    if oi_change > 3:
+
+        score += 2
+
+        reasons.append(
+            "High OI After Pump"
+        )
+
+
+
+    # Funding crowded long
+
+    if funding > 0.0005:
+
+        score += 2
+
+        reasons.append(
+            "Long Crowded Funding"
+        )
+
+
+
+    # Volume losing power
+
+    if volume_ratio < 1:
+
+        score += 1
+
+        reasons.append(
+            "Volume Decline"
+        )
+
+
+
+    if score >= 6:
+
+
+        return create_vote(
+
+            "SHORT",
+
+            score,
+
+            " | ".join(
+                reasons
+            )
+
+        )
+
+
+
+    return None
+
+
+
+
+
+
+# ============================================================
+# DUMP EXHAUSTION
+# ============================================================
+
+
+def check_dump_exhaustion(
+
+        change_24h,
+
+        change_15m,
+
+        change_5m,
+
+        change_1m,
+
+        oi_change,
+
+        volume_ratio,
+
+        funding
+
+):
+
+
+    score = 0
+
+
+    reasons = []
+
+
+
+    # Large dump
+
+    if change_24h <= -20:
+
+        score += 3
+
+        reasons.append(
+            "Large Dump"
+        )
+
+
+    elif change_24h <= -10:
+
+        score += 2
+
+
+
+    # Selling pressure slowing
+
+    if (
+
+        abs(change_1m)
+
+        <
+
+        abs(change_5m)
+
+        <
+
+        abs(change_15m)
+
+    ):
+
+        score += 3
+
+        reasons.append(
+            "Selling Weakening"
+        )
+
+
+
+    # Short crowded
+
+    if oi_change > 3:
+
+        score += 2
+
+
+
+    if funding < -0.0005:
+
+        score += 2
+
+        reasons.append(
+            "Short Crowded Funding"
+        )
+
+
+
+    if volume_ratio < 1:
+
+        score += 1
+
+
+
+    if score >= 6:
+
+
+        return create_vote(
+
+            "LONG",
+
+            score,
+
+            " | ".join(
+
+                reasons
+
+            )
+
+        )
+
+
+
+    return None
+
+
+
+
+
+
+# ============================================================
+# MAIN ENGINE
+# ============================================================
+
+
+def calculate_exhaustion(
+
+        momentum,
+
+        derivatives
+
+):
+
+
+    change_24h = momentum.get(
+
+        "24h",
+
+        0
+
+    )
+
+
+    change_15m = momentum.get(
+
+        "15m",
+
+        0
+
+    )
+
+
+    change_5m = momentum.get(
+
+        "5m",
+
+        0
+
+    )
+
+
+    change_1m = momentum.get(
+
+        "1m",
+
+        0
+
+    )
+
+
+
+    oi_change = derivatives.get(
+
+        "oi_change",
+
+        0
+
+    )
+
+
+
+    volume_ratio = derivatives.get(
+
+        "volume_ratio",
+
+        0
+
+    )
+
+
+
+    funding = derivatives.get(
+
+        "funding",
+
+        0
+
+    )
+
+
+
+
+
+    votes = []
+
+
+
+    pump = check_pump_exhaustion(
+
+        change_24h,
+
+        change_15m,
+
+        change_5m,
+
+        change_1m,
+
+        oi_change,
+
+        volume_ratio,
+
+        funding
+
+    )
+
+
+
+    if pump:
+
+        votes.append(
+
+            pump
+
+        )
+
+
+
+
+    dump = check_dump_exhaustion(
+
+        change_24h,
+
+        change_15m,
+
+        change_5m,
+
+        change_1m,
+
+        oi_change,
+
+        volume_ratio,
+
+        funding
+
+    )
+
+
+
+    if dump:
+
+        votes.append(
+
+            dump
+
+        )
+
+
+
+
+    return {
+
+
+        "votes":
+
+            votes,
+
+
+        "exhaustion_detected":
+
+            len(votes) > 0
+
+    }
+============================================================
+FILE: scanners_v75\hunter_score.py
+SIZE: 6214 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V8.9
+# HUNTER SCORE ENGINE
+#
+# Market Structure 55%
+# Derivatives      25%
+# Exhaustion       20%
+#
+# FIX:
+# - NO_REVERSAL bug fixed
+# - Exhaustion only active on real reversal
+# - Direction preserved from market engine
+#
+# ============================================================
+
+
+def clamp(
+        value,
+        minimum,
+        maximum
+):
+
+    return max(
+        minimum,
+        min(
+            value,
+            maximum
+        )
+    )
+
+
+
+# ============================================================
+# VOTE NORMALIZER
+# ============================================================
+
+
+def calculate_vote_score(
+        votes,
+        max_weight
+):
+
+
+    if not votes:
+
+        return 0
+
+
+
+    raw = 0
+
+
+
+    for vote in votes:
+
+
+        try:
+
+            strength = float(
+                vote.get(
+                    "strength",
+                    0
+                )
+            )
+
+
+            weight = float(
+                vote.get(
+                    "weight",
+                    0
+                )
+            )
+
+
+        except:
+
+            continue
+
+
+
+        raw += strength * weight
+
+
+
+    if max_weight <= 0:
+
+        return 0
+
+
+
+    score = (
+
+        raw /
+
+        (max_weight * 10)
+
+    ) * 100
+
+
+
+    return clamp(
+
+        score,
+
+        0,
+
+        100
+
+    )
+
+
+
+
+
+# ============================================================
+# EXHAUSTION SCORE
+# ============================================================
+
+
+def calculate_exhaustion_score(
+
+        market_structure
+
+):
+
+
+    setup = str(
+
+        market_structure.get(
+
+            "setup",
+
+            ""
+
+        )
+
+    )
+
+
+
+    # ÙÙ‚Ø· reversal ÙˆØ§Ù‚Ø¹ÛŒ
+
+    if setup in (
+
+        "PUMP_EXHAUSTION_REVERSAL",
+
+        "DUMP_EXHAUSTION_REVERSAL"
+
+    ):
+
+        return 100
+
+
+
+    return 0
+
+
+
+
+
+# ============================================================
+# MAIN ENGINE
+# ============================================================
+
+
+def calculate_hunter_score(
+
+        market_structure,
+
+        derivatives,
+
+        exhaustion=None
+
+):
+
+
+    if not isinstance(
+            market_structure,
+            dict
+    ):
+
+        market_structure = {}
+
+
+
+    if not isinstance(
+            derivatives,
+            dict
+    ):
+
+        derivatives = {}
+
+
+
+
+
+    # ========================================================
+    # MARKET STRUCTURE
+    # ========================================================
+
+
+    market_raw = float(
+
+        market_structure.get(
+
+            "score",
+
+            0
+
+        )
+
+        or 0
+
+    )
+
+
+
+    market_score = (
+
+        market_raw /
+
+        70
+
+    ) * 55
+
+
+
+    market_score = clamp(
+
+        market_score,
+
+        0,
+
+        55
+
+    )
+
+
+
+
+
+    # ========================================================
+    # DERIVATIVES
+    # ========================================================
+
+
+    derivative_raw = calculate_vote_score(
+
+        derivatives.get(
+
+            "votes",
+
+            []
+
+        ),
+
+        30
+
+    )
+
+
+
+    derivative_score = (
+
+        derivative_raw /
+
+        100
+
+    ) * 25
+
+
+
+    derivative_score = clamp(
+
+        derivative_score,
+
+        0,
+
+        25
+
+    )
+
+
+
+
+
+    # ========================================================
+    # EXHAUSTION
+    # ========================================================
+
+
+    exhaustion_raw = calculate_exhaustion_score(
+
+        market_structure
+
+    )
+
+
+
+    exhaustion_score = (
+
+        exhaustion_raw /
+
+        100
+
+    ) * 20
+
+
+
+    exhaustion_score = clamp(
+
+        exhaustion_score,
+
+        0,
+
+        20
+
+    )
+
+
+
+
+
+    # ========================================================
+    # FINAL SCORE
+    # ========================================================
+
+
+    total = (
+
+        market_score
+
+        +
+
+        derivative_score
+
+        +
+
+        exhaustion_score
+
+    )
+
+
+
+    total = clamp(
+
+        total,
+
+        0,
+
+        100
+
+    )
+
+
+
+
+
+    return {
+
+
+        "total_score":
+
+            round(
+
+                total,
+
+                2
+
+            ),
+
+
+
+        "direction":
+
+            market_structure.get(
+
+                "direction",
+
+                "NEUTRAL"
+
+            ),
+
+
+
+        "setup":
+
+            market_structure.get(
+
+                "setup",
+
+                ""
+
+            ),
+
+
+
+        "reason":
+
+            market_structure.get(
+
+                "reason",
+
+                []
+
+            ),
+
+
+
+        "market_structure":
+
+        {
+
+            "score":
+
+                round(
+
+                    market_score,
+
+                    2
+
+                ),
+
+            "max":
+
+                55
+
+        },
+
+
+
+        "derivatives":
+
+        {
+
+            "score":
+
+                round(
+
+                    derivative_score,
+
+                    2
+
+                ),
+
+            "max":
+
+                25
+
+        },
+
+
+
+        "exhaustion":
+
+        {
+
+            "score":
+
+                round(
+
+                    exhaustion_score,
+
+                    2
+
+                ),
+
+            "max":
+
+                20
+
+        },
+
+
+
+        "breakdown":
+
+        {
+
+            "market_structure":
+
+                round(
+
+                    market_score,
+
+                    2
+
+                ),
+
+
+            "derivatives":
+
+                round(
+
+                    derivative_score,
+
+                    2
+
+                ),
+
+
+            "exhaustion":
+
+                round(
+
+                    exhaustion_score,
+
+                    2
+
+                )
+
+        }
+
+    }
+
+
+# ============================================================
+# END
+# ============================================================
+============================================================
+FILE: scanners_v75\market_structure_engine.py
+SIZE: 6341 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V8.6
+# MARKET STRUCTURE ENGINE
+#
+# Exhaustion + Reversal Direction Engine
+#
+# Context:
+# 24H + 15M
+#
+# Trigger:
+# 5M + 1M
+#
+# ============================================================
+
+
+def clamp(value, minimum, maximum):
+
+    return max(
+        minimum,
+        min(
+            value,
+            maximum
+        )
+    )
+
+
+
+# ============================================================
+# SCORE FUNCTIONS
+# ============================================================
+
+
+def score_24h(change):
+
+    change = abs(float(change))
+
+    if change >= 25:
+        return 20
+
+    if change >= 15:
+        return 15
+
+    if change >= 8:
+        return 10
+
+    if change >= 5:
+        return 5
+
+    return 0
+
+
+
+def score_15m(change):
+
+    change = abs(float(change))
+
+    if change >= 2:
+        return 10
+
+    if change >= 1:
+        return 7
+
+    if change >= 0.5:
+        return 4
+
+    return 0
+
+
+
+def score_reversal(change):
+
+    change = abs(float(change))
+
+    if change >= 2:
+        return 20
+
+    if change >= 1:
+        return 15
+
+    if change >= 0.5:
+        return 10
+
+    if change >= 0.2:
+        return 5
+
+    return 0
+
+
+
+# ============================================================
+# DIRECTION
+# ============================================================
+
+
+def get_direction(change):
+
+    change = float(change)
+
+    if change > 0:
+        return "LONG"
+
+    elif change < 0:
+        return "SHORT"
+
+    return "NEUTRAL"
+
+
+
+# ============================================================
+# VOTE CREATOR
+# ============================================================
+
+
+def create_vote(
+        module,
+        change,
+        weight
+):
+
+    direction = get_direction(change)
+
+    strength = min(
+        abs(float(change)) * 2,
+        10
+    )
+
+    return {
+
+        "module": module,
+
+        "direction": direction,
+
+        "strength": round(
+            strength,
+            2
+        ),
+
+        "weight": weight
+
+    }
+
+
+
+# ============================================================
+# REVERSAL DETECTOR
+# ============================================================
+
+
+def detect_reversal(
+        change_24h,
+        change_15m,
+        change_5m,
+        change_1m
+):
+
+    d24 = get_direction(change_24h)
+    d15 = get_direction(change_15m)
+    d5 = get_direction(change_5m)
+    d1 = get_direction(change_1m)
+
+
+
+    if (
+
+        d24 == "LONG"
+        and
+        d15 == "LONG"
+        and
+        d5 == "SHORT"
+        and
+        d1 == "SHORT"
+
+    ):
+
+        return {
+
+            "direction":"SHORT",
+
+            "setup":
+                "PUMP_EXHAUSTION_REVERSAL",
+
+            "reason":[
+
+                "24H Pump",
+
+                "15M Extended",
+
+                "5M Breakdown",
+
+                "1M Trigger"
+
+            ]
+
+        }
+
+
+
+    if (
+
+        d24 == "SHORT"
+        and
+        d15 == "SHORT"
+        and
+        d5 == "LONG"
+        and
+        d1 == "LONG"
+
+    ):
+
+        return {
+
+            "direction":"LONG",
+
+            "setup":
+                "DUMP_EXHAUSTION_REVERSAL",
+
+            "reason":[
+
+                "24H Dump",
+
+                "15M Extended",
+
+                "5M Recovery",
+
+                "1M Trigger"
+
+            ]
+
+        }
+
+
+
+    return {
+
+        "direction":"NEUTRAL",
+
+        "setup":
+            "NO_REVERSAL",
+
+        "reason":[]
+
+    }
+
+
+
+
+# ============================================================
+# PENALTY
+# ============================================================
+
+
+def calculate_penalty(reversal):
+
+    if reversal["direction"] != "NEUTRAL":
+
+        return 0
+
+
+    return 5
+
+
+
+# ============================================================
+# MAIN ENGINE
+# ============================================================
+
+
+def calculate_market_structure(
+
+        change_24h,
+
+        change_15m,
+
+        change_5m,
+
+        change_1m
+
+):
+
+
+    s24 = score_24h(change_24h)
+
+    s15 = score_15m(change_15m)
+
+    s5 = score_reversal(change_5m)
+
+    s1 = score_reversal(change_1m)
+
+
+
+    reversal = detect_reversal(
+
+        change_24h,
+
+        change_15m,
+
+        change_5m,
+
+        change_1m
+
+    )
+
+
+
+    bonus = 20 if reversal["direction"] != "NEUTRAL" else 0
+
+
+    penalty = calculate_penalty(reversal)
+
+
+
+    total = (
+
+        s24
+        +
+        s15
+        +
+        s5
+        +
+        s1
+        +
+        bonus
+        -
+        penalty
+
+    )
+
+
+    total = clamp(
+
+        total,
+
+        0,
+
+        70
+
+    )
+
+
+
+    # ========================================================
+    # VOTES
+    # ========================================================
+
+
+    votes = [
+
+        create_vote(
+            "24H",
+            change_24h,
+            10
+        ),
+
+        create_vote(
+            "15M",
+            change_15m,
+            15
+        ),
+
+        create_vote(
+            "5M",
+            change_5m,
+            20
+        ),
+
+        create_vote(
+            "1M",
+            change_1m,
+            10
+        )
+
+    ]
+
+
+
+    return {
+
+
+        "score":
+
+            round(
+                total,
+                2
+            ),
+
+
+        "max":
+
+            70,
+
+
+        "direction":
+
+            reversal["direction"],
+
+
+        "setup":
+
+            reversal["setup"],
+
+
+        "reason":
+
+            reversal["reason"],
+
+
+        "penalty":
+
+            penalty,
+
+
+        "reversal_bonus":
+
+            bonus,
+
+
+        "details":{
+
+
+            "24h":
+
+                s24,
+
+
+            "15m":
+
+                s15,
+
+
+            "5m_trigger":
+
+                s5,
+
+
+            "1m_trigger":
+
+                s1
+
+        },
+
+
+        # FIX V8.6
+        # Ù…Ù‡Ù… Ø¨Ø±Ø§ÛŒ Decision Engine
+
+        "votes":
+
+            votes
+
+
+    }
+
+
+# ============================================================
+# END
+# ============================================================
+============================================================
+FILE: scanners_v75\risk_manager.py
+SIZE: 5100 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V7.5
+# Risk Manager
+#
+# Dynamic Risk Engine
+#
+# Features:
+# - Entry Zone
+# - ATR Stop Loss
+# - Dynamic TP1 / TP2
+#
+# ============================================================
+
+
+
+def clamp(
+        value,
+        minimum,
+        maximum
+):
+
+    return max(
+        minimum,
+        min(
+            value,
+            maximum
+        )
+    )
+
+
+
+# ============================================================
+# ATR Calculation
+# ============================================================
+
+
+def calculate_atr(
+        candles,
+        period=14
+):
+
+
+    if not candles or len(candles) < period + 1:
+
+        return 0
+
+
+
+    try:
+
+
+        trs = []
+
+
+
+        for i in range(
+            1,
+            len(candles)
+        ):
+
+
+            high = float(
+                candles[i][2]
+            )
+
+
+            low = float(
+                candles[i][3]
+            )
+
+
+            prev_close = float(
+                candles[i-1][4]
+            )
+
+
+
+            tr = max(
+
+                high - low,
+
+                abs(
+                    high - prev_close
+                ),
+
+                abs(
+                    low - prev_close
+                )
+
+            )
+
+
+            trs.append(tr)
+
+
+
+
+        atr = sum(
+            trs[-period:]
+        ) / period
+
+
+
+        return atr
+
+
+
+    except Exception:
+
+
+        return 0
+
+
+
+
+
+# ============================================================
+# Entry Zone
+# ============================================================
+
+
+def calculate_entry_zone(
+        price,
+        atr,
+        direction
+):
+
+
+    if atr <= 0:
+
+
+        return {
+
+            "low": price,
+
+            "high": price
+
+        }
+
+
+
+
+    if direction == "LONG":
+
+
+        return {
+
+
+            "low":
+
+                round(
+                    price - (atr * 0.3),
+                    6
+                ),
+
+
+            "high":
+
+                round(
+                    price + (atr * 0.3),
+                    6
+                )
+
+        }
+
+
+
+
+    elif direction == "SHORT":
+
+
+        return {
+
+
+            "low":
+
+                round(
+                    price - (atr * 0.3),
+                    6
+                ),
+
+
+            "high":
+
+                round(
+                    price + (atr * 0.3),
+                    6
+                )
+
+        }
+
+
+
+    return {
+
+
+        "low": price,
+
+        "high": price
+
+    }
+
+
+
+
+
+# ============================================================
+# Dynamic Risk Levels
+# ============================================================
+
+
+def calculate_risk_levels(
+
+        price,
+
+        atr,
+
+        direction
+
+):
+
+
+    if atr <= 0:
+
+
+        atr = price * 0.01
+
+
+
+
+    if direction == "LONG":
+
+
+
+        stop_loss = (
+
+            price
+
+            -
+
+            atr * 1.5
+
+        )
+
+
+        tp1 = (
+
+            price
+
+            +
+
+            atr * 2
+
+        )
+
+
+        tp2 = (
+
+            price
+
+            +
+
+            atr * 3.5
+
+        )
+
+
+
+
+
+    elif direction == "SHORT":
+
+
+
+        stop_loss = (
+
+            price
+
+            +
+
+            atr * 1.5
+
+        )
+
+
+        tp1 = (
+
+            price
+
+            -
+
+            atr * 2
+
+        )
+
+
+        tp2 = (
+
+            price
+
+            -
+
+            atr * 3.5
+
+        )
+
+
+
+
+    else:
+
+
+        return {
+
+
+            "stop_loss": "-",
+
+            "tp1": "-",
+
+            "tp2": "-"
+
+        }
+
+
+
+
+
+    return {
+
+
+        "stop_loss":
+
+            round(
+                stop_loss,
+                6
+            ),
+
+
+
+        "tp1":
+
+            round(
+                tp1,
+                6
+            ),
+
+
+
+        "tp2":
+
+            round(
+                tp2,
+                6
+            )
+
+    }
+
+
+
+
+
+# ============================================================
+# MAIN RISK FUNCTION
+# ============================================================
+
+
+def build_trade_levels(
+
+        price,
+
+        candles,
+
+        direction
+
+):
+
+
+    atr = calculate_atr(
+
+        candles
+
+    )
+
+
+
+    entry = calculate_entry_zone(
+
+        price,
+
+        atr,
+
+        direction
+
+    )
+
+
+
+    levels = calculate_risk_levels(
+
+        price,
+
+        atr,
+
+        direction
+
+    )
+
+
+
+    return {
+
+
+        "entry_zone":
+
+        {
+
+            "low":
+
+                entry["low"],
+
+
+            "high":
+
+                entry["high"]
+
+        },
+
+
+
+        "atr":
+
+            round(
+                atr,
+                6
+            ),
+
+
+
+        "stop_loss":
+
+            levels["stop_loss"],
+
+
+
+        "tp1":
+
+            levels["tp1"],
+
+
+
+        "tp2":
+
+            levels["tp2"]
+
+    }
+============================================================
+FILE: scanners_v75\signal_level.py
+SIZE: 1903 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V8.9
+# SIGNAL LEVEL ENGINE
+#
+# Compatible with V75 Pipeline
+#
+# Inputs:
+# total_score
+# market_score
+# derivatives_score
+# exhaustion_score
+# confidence
+#
+# ============================================================
+
+
+
+def get_signal_level(
+
+        total_score,
+
+        market_score=0,
+
+        derivatives_score=0,
+
+        exhaustion_score=0,
+
+        confidence=0
+
+):
+
+
+    # --------------------------------------------------------
+    # Base Hunter Score
+    # --------------------------------------------------------
+
+    final_score = total_score
+
+
+
+    # --------------------------------------------------------
+    # Confidence adjustment
+    #
+    # Confidence improves quality assessment
+    # but does not replace Hunter Score.
+    #
+    # --------------------------------------------------------
+
+    if confidence >= 85:
+
+        final_score += 15
+
+
+    elif confidence >= 80:
+
+        final_score += 10
+
+
+    elif confidence >= 60:
+
+        final_score += 5
+
+
+
+    # --------------------------------------------------------
+    # Signal Mapping
+    # --------------------------------------------------------
+
+    if final_score >= 85:
+
+        return "ELITE"
+
+
+
+    elif final_score >= 75:
+
+        return "STRONG"
+
+
+
+    elif final_score >= 65:
+
+        return "SETUP"
+
+
+
+    elif final_score >= 50:
+
+        return "WATCH"
+
+
+
+    # --------------------------------------------------------
+    # V8.9 Decision Engine Bridge
+    #
+    # Allows strong directional confidence
+    # without modifying Hunter Score core.
+    #
+    # --------------------------------------------------------
+
+    elif confidence >= 80 and total_score >= 20:
+
+        return "WATCH"
+
+
+
+    else:
+
+        return "NO_SIGNAL"
+============================================================
+FILE: scanners_v75\signal_validator.py
+SIZE: 2793 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V8.6
+# SIGNAL VALIDATOR
+# ============================================================
+
+
+def validate_signal(trade):
+
+    if not trade:
+        return False
+
+
+    direction = trade.get(
+        "direction",
+        "UNKNOWN"
+    )
+
+
+    confidence = float(
+        trade.get(
+            "direction_confidence",
+            0
+        )
+        or 0
+    )
+
+
+    hunter_score = float(
+        trade.get(
+            "hunter_score",
+            0
+        )
+        or 0
+    )
+
+
+    market_score = float(
+        trade.get(
+            "market_score",
+            0
+        )
+        or 0
+    )
+
+
+    derivatives_score = float(
+        trade.get(
+            "derivatives_score",
+            0
+        )
+        or 0
+    )
+
+
+
+    # =====================================================
+    # DIRECTION
+    # =====================================================
+
+    if direction not in (
+        "LONG",
+        "SHORT"
+    ):
+        return False
+
+
+
+    # =====================================================
+    # HARD FILTERS
+    # =====================================================
+
+    if confidence < 70:
+        return False
+
+
+    if hunter_score < 65:
+        return False
+
+
+    if market_score < 20:
+        return False
+
+
+    if derivatives_score < 5:
+        return False
+
+
+
+    return True
+
+
+
+
+
+# ============================================================
+# SIGNAL QUALITY BUILDER
+# ============================================================
+
+
+def calculate_signal_quality(
+        hunter_score,
+        confidence,
+        market_score=0,
+        derivatives_score=0
+):
+
+
+    hunter_score = float(
+        hunter_score or 0
+    )
+
+    confidence = float(
+        confidence or 0
+    )
+
+    market_score = float(
+        market_score or 0
+    )
+
+    derivatives_score = float(
+        derivatives_score or 0
+    )
+
+
+
+    # =====================================================
+    # FINAL QUALITY SCORE
+    # =====================================================
+
+    quality_score = (
+
+        hunter_score * 0.50
+
+        +
+
+        confidence * 0.25
+
+        +
+
+        market_score * 0.15
+
+        +
+
+        derivatives_score * 0.10
+
+    )
+
+
+
+    # =====================================================
+    # QUALITY LEVEL
+    # =====================================================
+
+    if quality_score >= 90:
+
+        return "A+"
+
+
+    elif quality_score >= 80:
+
+        return "A"
+
+
+    elif quality_score >= 70:
+
+        return "B"
+
+
+    elif quality_score >= 60:
+
+        return "C"
+
+
+    else:
+
+        return "D"
+============================================================
+FILE: scanners_v75\smart_money_adapter.py
+SIZE: 5576 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V9
+# SMART MONEY ADAPTER V5
+#
+# FINAL SAFE INTEGRATION
+#
+# Engine
+#    |
+# Filter
+#    |
+# Adapter Vote
+#
+# RULES:
+# - No Hunter Score change
+# - No strategy change
+# - Smart Money = confirmation layer
+# ============================================================
+
+
+from scanners_v75.smart_money_engine import (
+    analyze_smart_money
+)
+
+
+from scanners_v75.smart_money_filter import (
+    analyze_smart_money_filter
+)
+
+
+
+def safe_dict(value):
+
+    if isinstance(value, dict):
+        return value
+
+    return {}
+
+
+
+def safe_float(value, default=0):
+
+    try:
+        return float(value)
+
+    except:
+
+        return default
+
+
+
+# ============================================================
+# SMART MONEY VOTE BUILDER
+# ============================================================
+
+
+def get_smart_money_vote(symbol):
+
+    try:
+
+
+        raw = analyze_smart_money(
+
+            symbol=symbol,
+
+            interval="5m",
+
+            limit=100
+
+        )
+
+
+        raw = safe_dict(raw)
+
+
+
+        if not raw:
+
+
+            return {
+
+                "module": "SMART_MONEY",
+                "direction": "NEUTRAL",
+                "confidence": 0,
+                "strength": 0,
+                "weight": 3.0,
+                "quality": "LOW",
+                "conflict": False,
+                "reasons": [
+                    "EMPTY_RESPONSE"
+                ],
+                "raw": {}
+
+            }
+
+
+
+
+        if "error" in raw:
+
+
+            return {
+
+                "module": "SMART_MONEY",
+                "direction": "NEUTRAL",
+                "confidence": 0,
+                "strength": 0,
+                "weight": 3.0,
+                "quality": "LOW",
+                "conflict": True,
+                "reasons": [
+                    raw.get(
+                        "error"
+                    )
+                ],
+                "raw": raw
+
+            }
+
+
+
+
+        structure = safe_dict(
+            raw.get("structure")
+        )
+
+
+        sweep = safe_dict(
+            raw.get("sweep")
+        )
+
+
+        order_block = safe_dict(
+            raw.get("order_block")
+        )
+
+
+        fvg = safe_dict(
+            raw.get("fvg")
+        )
+
+
+
+
+        filtered = analyze_smart_money_filter(
+
+            structure,
+
+            sweep,
+
+            order_block,
+
+            fvg
+
+        )
+
+
+        filtered = safe_dict(filtered)
+
+
+
+
+        direction = filtered.get(
+
+            "direction",
+
+            raw.get(
+                "bias",
+                "NEUTRAL"
+            )
+
+        )
+
+
+
+        engine_confidence = safe_float(
+
+            raw.get(
+
+                "confidence",
+
+                raw.get(
+                    "smart_money_score",
+                    0
+                )
+
+            )
+
+        )
+
+
+
+        filter_score = safe_float(
+
+            filtered.get(
+
+                "smart_money_score",
+
+                0
+
+            )
+
+        )
+
+
+
+
+        confidence = round(
+
+            (
+
+                engine_confidence * 0.7
+
+                +
+
+                filter_score * 0.3
+
+            ),
+
+            2
+
+        )
+
+
+
+
+        strength = round(
+
+            confidence / 10,
+
+            2
+
+        )
+
+
+
+
+
+        reasons = filtered.get(
+
+            "signals",
+
+            raw.get(
+
+                "smart_money_reasons",
+
+                []
+
+            )
+
+        )
+
+
+
+        if not isinstance(
+
+            reasons,
+
+            list
+
+        ):
+
+            reasons = [
+
+                str(reasons)
+
+            ]
+
+
+
+
+
+        return {
+
+
+            "module":
+
+                "SMART_MONEY",
+
+
+
+            "direction":
+
+                direction,
+
+
+
+            "confidence":
+
+                confidence,
+
+
+
+            "strength":
+
+                strength,
+
+
+
+            "weight":
+
+                3.0,
+
+
+
+            "quality":
+
+                filtered.get(
+
+                    "quality",
+
+                    "LOW"
+
+                ),
+
+
+
+            "conflict":
+
+                filtered.get(
+
+                    "conflict",
+
+                    False
+
+                ),
+
+
+
+            "reasons":
+
+                reasons,
+
+
+
+            "raw":
+
+                raw,
+
+
+
+            "filter":
+
+                filtered
+
+        }
+
+
+
+
+    except Exception as e:
+
+
+        return {
+
+
+            "module":
+
+                "SMART_MONEY",
+
+
+
+            "direction":
+
+                "NEUTRAL",
+
+
+
+            "confidence":
+
+                0,
+
+
+
+            "strength":
+
+                0,
+
+
+
+            "weight":
+
+                3.0,
+
+
+
+            "quality":
+
+                "LOW",
+
+
+
+            "conflict":
+
+                True,
+
+
+
+            "reasons":
+
+                [
+
+                    str(e)
+
+                ],
+
+
+
+            "raw":
+
+                {
+
+                    "error":
+
+                        str(e)
+
+                }
+
+        }
+
+
+
+
+# ============================================================
+# COMPATIBILITY WRAPPER
+# ============================================================
+
+
+def smart_money_to_vote(symbol):
+
+    return get_smart_money_vote(symbol)
+============================================================
+FILE: scanners_v75\smart_money_engine.py
+SIZE: 12209 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER V9
+# SMART MONEY ENGINE V4
+#
+# FINAL SAFE ENGINE
+#
+# Features:
+# - BOS
+# - CHoCH
+# - Liquidity Zones
+# - Liquidity Sweep
+# - Order Block
+# - Fair Value Gap
+#
+# Compatible:
+# - smart_money_filter
+# - smart_money_adapter
+# - smart_money_quality_engine
+#
+# RULES:
+# - No architecture change
+# - No Hunter Score change
+# - Confirmation layer only
+# ============================================================
+
+
+from api.binance_client import get_klines
+
+
+
+
+# ============================================================
+# SAFE HELPERS
+# ============================================================
+
+
+def safe_float(value, default=0):
+
+    try:
+
+        return float(value)
+
+    except:
+
+        return default
+
+
+
+
+def fetch_klines(
+
+        symbol,
+
+        interval="5m",
+
+        limit=100
+
+):
+
+    try:
+
+
+        if not symbol:
+
+            return []
+
+
+
+        data = get_klines(
+
+            symbol=symbol,
+
+            interval=interval,
+
+            limit=limit
+
+        )
+
+

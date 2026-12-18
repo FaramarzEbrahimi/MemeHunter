@@ -1,0 +1,3279 @@
+FILE: main_v75.py
+# ============================================================
+# MEMEHUNTER V8.9 FINAL
+# TOP MOVERS AUTO SCANNER
+#
+# AI REVIEWER INTEGRATION
+# OLLAMA + QWEN
+#
+# AI فقط لایه تایید است
+# بدون تغییر Decision Engine
+# بدون تغییر Hunter Score
+# ============================================================
+
+
+import os
+import sys
+import time
+import traceback
+
+
+from datetime import datetime
+
+
+from concurrent.futures import (
+    ThreadPoolExecutor,
+    as_completed
+)
+
+
+
+print("\n" + "=" * 60)
+print("MEMEHUNTER V8.9 FINAL")
+print("TOP MOVERS AUTO SCANNER")
+print("AI REVIEWER ENABLED")
+print("=" * 60)
+
+
+
+# ============================================================
+# CONFIG
+# ============================================================
+
+
+from config import MAX_WORKERS
+
+
+
+# ============================================================
+# API
+# ============================================================
+
+
+from api.top_movers import get_candidates
+
+from api.excel_logger import save_signal
+
+
+
+# ============================================================
+# ENGINE
+# ============================================================
+
+
+from scanners_v75.v8_engine import process_v8_symbol
+
+
+
+# ============================================================
+# AI REVIEWER
+# ============================================================
+
+
+AI_ENABLED = True
+
+
+try:
+
+    from scanners_v75.ai.ai_manager import AIManager
+
+    from scanners_v75.ai_signal_adapter import (
+        build_ai_signal_context
+    )
+
+
+    ai_manager = AIManager()
+
+
+    print(
+        "AI MODULE LOADED"
+    )
+
+
+except Exception as e:
+
+
+    AI_ENABLED = False
+
+    ai_manager = None
+
+
+    print(
+        "AI MODULE DISABLED:",
+        e
+    )
+
+
+
+
+
+# ============================================================
+# TELEGRAM
+# ============================================================
+
+
+from telegram_bot import send_telegram
+
+
+
+
+
+# ============================================================
+# BACKTEST IMPORT FIX
+# ============================================================
+
+
+BACKTEST_AVAILABLE = False
+
+run_backtest = None
+
+build_report = None
+
+
+
+try:
+
+
+    from core.backtest_engine import run_backtest
+
+    from core.backtest_report import build_report
+
+    from core.backtest_auditor import run_audit
+
+
+    BACKTEST_AVAILABLE = True
+
+
+    print(
+        "BACKTEST MODULE LOADED"
+    )
+
+
+
+except Exception as e:
+
+
+    print(
+        "BACKTEST IMPORT ERROR:",
+        repr(e)
+    )
+
+
+    traceback.print_exc()
+
+
+    BACKTEST_AVAILABLE = False
+
+
+
+
+
+# ============================================================
+# SETTINGS
+# ============================================================
+
+
+SCAN_INTERVAL = 30 * 60
+
+
+BACKTEST_INTERVAL = 12 * 60 * 60
+
+
+EARLY_MIN_SCORE = 70
+
+
+
+last_backtest_time = 0
+
+
+
+
+
+# ============================================================
+# PROJECT ROOT
+# ============================================================
+
+
+def get_project_root():
+
+
+    if getattr(
+        sys,
+        "frozen",
+        False
+    ):
+
+
+        exe_dir = os.path.dirname(
+            sys.executable
+        )
+
+
+
+        if os.path.exists(
+            os.path.join(
+                exe_dir,
+                "core"
+            )
+        ):
+
+            return exe_dir
+
+
+
+        parent_dir = os.path.dirname(
+            exe_dir
+        )
+
+
+        if os.path.exists(
+            os.path.join(
+                parent_dir,
+                "core"
+            )
+        ):
+
+            return parent_dir
+
+
+
+        return exe_dir
+
+
+
+
+    return os.path.dirname(
+        os.path.abspath(__file__)
+    )
+
+
+
+
+
+# ============================================================
+# AUTO BACKTEST
+# ============================================================
+
+
+def run_auto_analytics():
+
+
+    global last_backtest_time
+
+
+
+    now = time.time()
+
+
+
+    if now - last_backtest_time < BACKTEST_INTERVAL:
+
+        return
+
+
+
+
+    print("\n")
+
+    print("=" * 60)
+
+    print(
+        "AUTO BACKTEST + REPORT"
+    )
+
+    print("=" * 60)
+
+
+
+
+    try:
+
+
+        if not BACKTEST_AVAILABLE:
+
+
+            print(
+                "BACKTEST NOT AVAILABLE"
+            )
+
+
+            return
+
+
+
+        result = run_backtest()
+
+
+
+        print(
+            "BACKTEST COMPLETE"
+        )
+
+
+
+        if build_report:
+
+
+            build_report()
+
+
+            print(
+                "REPORT COMPLETE"
+            )
+
+
+
+        run_audit()
+
+
+        print(
+            "AUDIT COMPLETE"
+        )
+
+
+
+        last_backtest_time = now
+
+
+
+
+    except Exception as e:
+
+
+        print(
+            "AUTO ANALYTICS ERROR:",
+            e
+        )
+
+
+        traceback.print_exc()# ============================================================
+# SIGNAL VALIDATION
+# ============================================================
+
+
+def valid_signal(trade):
+
+
+    if not trade:
+
+        return False
+
+
+
+    direction = trade.get(
+        "direction",
+        "WATCH"
+    )
+
+
+
+    if direction not in (
+        "LONG",
+        "SHORT"
+    ):
+
+        return False
+
+
+
+
+    try:
+
+        confidence = float(
+            trade.get(
+                "confidence",
+                trade.get(
+                    "direction_confidence",
+                    0
+                )
+            )
+            or 0
+        )
+
+    except:
+
+        confidence = 0
+
+
+
+
+    try:
+
+        hunter_score = float(
+            trade.get(
+                "hunter_score",
+                trade.get(
+                    "score",
+                    0
+                )
+            )
+            or 0
+        )
+
+    except:
+
+        hunter_score = 0
+
+
+
+
+    level = trade.get(
+        "signal_level",
+        trade.get(
+            "level",
+            ""
+        )
+    )
+
+
+
+
+    if hunter_score >= 75 and confidence >= 70:
+
+        return True
+
+
+
+
+    if hunter_score >= 65 and confidence >= 80:
+
+        return True
+
+
+
+
+    if level == "ELITE" and confidence >= 75:
+
+        return True
+
+
+
+
+    return False
+
+
+
+
+
+
+
+# ============================================================
+# TELEGRAM FORMAT
+# ============================================================
+
+
+def build_telegram_message(signal):
+
+
+    reasons = signal.get(
+        "reasons",
+        []
+    )
+
+
+
+    if not isinstance(
+        reasons,
+        list
+    ):
+
+        reasons = [
+            str(reasons)
+        ]
+
+
+
+
+    ai_text = ""
+
+
+
+    ai = signal.get(
+        "ai_review",
+        {}
+    )
+
+
+
+    if isinstance(
+        ai,
+        dict
+    ) and ai.get(
+        "success",
+        False
+    ):
+
+
+
+        ai_text = f"""
+
+<b>🤖 AI REVIEW</b>
+
+
+Approved:
+{ai.get('approved')}
+
+
+AI Confidence:
+{ai.get('confidence')}%
+
+
+Risk:
+{ai.get('risk')}
+
+
+Summary:
+{ai.get('summary')}
+
+"""
+
+
+
+
+
+
+
+    return f"""
+
+🚀 <b>MemeHunter V8.9 FINAL Signal</b>
+
+
+<b>Symbol:</b>
+{signal.get('symbol','')}
+
+
+<b>Direction:</b>
+{signal.get('direction','')}
+
+
+<b>Level:</b>
+{signal.get('level','')}
+
+
+<b>Score:</b>
+{signal.get('score',0)}
+
+
+<b>Confidence:</b>
+{signal.get('confidence',0)}
+
+
+{ai_text}
+
+
+
+<b>Entry:</b>
+{signal.get('entry_zone','N/A')}
+
+
+<b>Stop Loss:</b>
+{signal.get('stop_loss','N/A')}
+
+
+<b>TP1:</b>
+{signal.get('tp1','N/A')}
+
+
+<b>TP2:</b>
+{signal.get('tp2','N/A')}
+
+
+<b>Reasons:</b>
+
+{', '.join(reasons)}
+
+
+<i>{signal.get('time','')}</i>
+
+"""
+
+
+
+
+
+# ============================================================
+# ANALYZE SYMBOL
+# ============================================================
+
+
+def analyze_symbol(symbol):
+
+
+    start = time.time()
+
+
+
+    try:
+
+
+
+        print(
+            "\nAnalyzing",
+            symbol
+        )
+
+
+
+        result = process_v8_symbol(
+
+            symbol
+
+        )
+
+
+
+        if not result:
+
+            return None
+
+
+
+
+        trade = result.get(
+            "trade",
+            {}
+        )
+
+        print(
+    "DEBUG TRADE:",
+    symbol,
+    trade
+)
+
+        if not trade:
+
+            return None
+
+
+
+
+        if not valid_signal(trade):
+
+
+            print(
+
+                symbol,
+
+                "FILTERED"
+
+            )
+
+
+            return None
+
+
+
+
+
+        hunter_data = result.get(
+            "hunter_score",
+            {}
+        )
+
+
+
+        if not isinstance(
+            hunter_data,
+            dict
+        ):
+
+            hunter_data = {}
+
+
+
+
+
+        score = trade.get(
+
+            "hunter_score",
+
+            hunter_data.get(
+                "total_score",
+                0
+            )
+
+        )
+
+
+
+        try:
+
+            score = float(score)
+
+        except:
+
+            score = 0
+
+
+
+
+
+        confidence = trade.get(
+
+            "direction_confidence",
+
+            trade.get(
+                "confidence",
+                0
+            )
+
+        )
+
+
+
+        try:
+
+            confidence = float(confidence)
+
+        except:
+
+            confidence = 0
+
+
+
+
+
+        signal = {
+
+
+            "time":
+
+                datetime.now().strftime(
+                    "%Y-%m-%d %H:%M:%S"
+                ),
+
+
+
+            "symbol":
+
+                symbol,
+
+
+
+            "direction":
+
+                trade.get(
+                    "direction",
+                    "UNKNOWN"
+                ),
+
+
+
+            "level":
+
+                trade.get(
+                    "signal_level",
+                    trade.get(
+                        "level",
+                        ""
+                    )
+                ),
+
+
+
+            "score":
+
+                round(
+                    score,
+                    2
+                ),
+
+
+
+            "confidence":
+
+                round(
+                    confidence,
+                    2
+                ),
+
+
+
+            "hunter_score":
+
+                hunter_data,
+
+
+
+            "market_score":
+
+                hunter_data.get(
+                    "market_structure",
+                    {}
+                ).get(
+                    "score",
+                    0
+                ),
+
+
+
+            "derivatives_score":
+
+                hunter_data.get(
+                    "derivatives",
+                    {}
+                ).get(
+                    "score",
+                    0
+                ),
+
+
+
+            "exhaustion_score":
+
+                hunter_data.get(
+                    "exhaustion",
+                    {}
+                ).get(
+                    "score",
+                    0
+                ),
+
+
+
+            "entry_zone":
+
+                trade.get(
+                    "entry_zone",
+                    "N/A"
+                ),
+
+
+
+            "stop_loss":
+
+                trade.get(
+                    "stop_loss",
+                    "N/A"
+                ),
+
+
+
+            "tp1":
+
+                trade.get(
+                    "tp1",
+                    "N/A"
+                ),
+
+
+
+            "tp2":
+
+                trade.get(
+                    "tp2",
+                    "N/A"
+                ),
+
+
+
+            "reasons":
+
+                trade.get(
+                    "reasons",
+                    []
+                ),
+
+
+
+            "decision":
+
+                result.get(
+                    "decision",
+                    {}
+                )
+
+        }
+
+
+
+
+        # ====================================================
+        # AI REVIEW
+        #
+        # AFTER DECISION ENGINE ONLY
+        # NO SCORE CHANGE
+        # SMART MONEY INCLUDED
+        # ====================================================
+
+
+        if AI_ENABLED and ai_manager:
+
+
+            try:
+
+
+                smart_money_data = result.get(
+                    "smart_money",
+                    {}
+                )
+
+
+                if not smart_money_data:
+
+
+                    smart_money_data = (
+                        signal.get(
+                            "decision",
+                            {}
+                        )
+                        .get(
+                            "smart_money",
+                            {}
+                        )
+                    )
+
+
+
+                ai_context = build_ai_signal_context(
+
+
+                    symbol,
+
+
+                    signal.get(
+                        "hunter_score",
+                        {}
+                    ),
+
+
+                    signal.get(
+                        "decision",
+                        {}
+                    ),
+
+
+                    smart_money_data
+
+
+                )
+
+
+
+                ai_result = ai_manager.review_signal(
+
+
+                    ai_context
+
+
+                )
+
+
+
+                if hasattr(
+                    ai_result,
+                    "to_dict"
+                ):
+
+
+                    ai_result = ai_result.to_dict()
+
+
+
+                signal["ai_review"] = ai_result
+
+
+
+            except Exception as e:
+
+
+
+                signal["ai_review"] = {
+
+
+                    "success":
+                        False,
+
+
+                    "approved":
+                        False,
+
+
+                    "confidence":
+                        0,
+
+
+                    "risk":
+                        "UNKNOWN",
+
+
+                    "summary":
+                        "AI ERROR",
+
+
+                    "error":
+                        str(e)
+
+                }
+
+
+
+                traceback.print_exc()
+
+
+
+        else:
+
+
+            signal["ai_review"] = {
+
+
+                "success":
+                    False,
+
+
+                "approved":
+                    False,
+
+
+                "confidence":
+                    0,
+
+
+                "risk":
+                    "DISABLED",
+
+
+                "summary":
+                    "AI DISABLED"
+
+            }
+
+
+
+
+
+        elapsed = round(
+
+            time.time() - start,
+
+            2
+
+        )
+
+
+
+        print(
+
+            symbol,
+
+            "|",
+
+            signal["direction"],
+
+            "|",
+
+            signal["level"],
+
+            "| SCORE:",
+
+            signal["score"],
+
+            "| AI:",
+
+            signal["ai_review"].get(
+                "approved",
+                False
+            ),
+
+            "|",
+
+            elapsed,
+
+            "s"
+
+        )
+
+
+
+
+        return signal
+
+
+
+
+
+    except Exception as e:
+
+
+        print(
+
+            "ERROR",
+
+            symbol,
+
+            e
+
+        )
+
+
+        traceback.print_exc()
+
+
+
+        return None# ============================================================
+# RUN SCAN
+# ============================================================
+
+
+def run_scan():
+
+
+    print("\n")
+
+    print("=" * 60)
+
+
+    print(
+        "NEW SCAN",
+        datetime.now()
+    )
+
+
+    print("=" * 60)
+
+
+
+
+
+    try:
+
+
+
+        candidates = get_candidates()
+
+
+
+
+        if not candidates:
+
+
+            print(
+                "NO CANDIDATES"
+            )
+
+
+            return
+
+
+
+
+
+
+        symbols = [
+
+
+            item.get(
+                "symbol"
+            )
+
+            if isinstance(
+                item,
+                dict
+            )
+
+            else item
+
+
+
+            for item in candidates
+
+
+
+        ]
+
+
+
+
+
+        print(
+
+            "TOTAL CANDIDATES:",
+
+            len(symbols)
+
+        )
+
+
+
+
+
+
+        signals = []
+
+
+
+
+
+        with ThreadPoolExecutor(
+
+            max_workers=MAX_WORKERS
+
+        ) as executor:
+
+
+
+            futures = {
+
+
+
+                executor.submit(
+
+                    analyze_symbol,
+
+                    symbol
+
+                ):
+
+                symbol
+
+
+
+                for symbol in symbols
+
+
+
+            }
+
+
+
+
+
+
+            for future in as_completed(futures):
+
+
+                symbol = futures[future]
+
+
+
+                try:
+
+
+                    result = future.result()
+
+
+
+                    if result:
+
+
+                        signals.append(
+
+                            result
+
+                        )
+
+
+
+                except Exception as e:
+
+
+
+                    print(
+
+                        "THREAD ERROR",
+
+                        symbol,
+
+                        e
+
+                    )
+
+
+
+
+
+
+
+
+        print("\n")
+
+        print("=" * 60)
+
+        print(
+            "FINAL SIGNALS"
+        )
+
+        print("=" * 60)
+
+
+
+
+
+
+        if not signals:
+
+
+            print(
+
+                "NO VALID SIGNALS"
+
+            )
+
+
+            return
+
+
+
+
+
+
+
+
+        signals.sort(
+
+
+            key=lambda x:
+
+
+            float(
+
+                x.get(
+
+                    "score",
+
+                    0
+
+                )
+
+                or 0
+
+            ),
+
+
+            reverse=True
+
+
+
+        )
+
+
+
+
+
+
+
+
+
+        for signal in signals:
+
+
+
+
+            print("\n")
+
+            print(signal)
+
+
+
+
+
+
+
+            try:
+
+
+
+
+                save_signal(
+
+                    signal
+
+                )
+
+
+
+                print(
+
+                    "EXCEL SAVED"
+
+                )
+
+
+
+
+            except Exception as e:
+
+
+
+                print(
+
+                    "EXCEL ERROR:",
+
+                    e
+
+                )
+
+
+
+
+
+
+
+
+
+            try:
+
+
+
+
+                message = build_telegram_message(
+
+                    signal
+
+                )
+
+
+
+                send_telegram(
+
+                    message
+
+                )
+
+
+
+                print(
+
+                    "TELEGRAM SENT"
+
+                )
+
+
+
+
+            except Exception as e:
+
+
+
+                print(
+
+                    "TELEGRAM ERROR:",
+
+                    e
+
+                )
+
+
+
+
+
+
+
+
+
+    except Exception as e:
+
+
+
+        print(
+
+            "SCAN ERROR:",
+
+            e
+
+        )
+
+
+        traceback.print_exc()
+
+
+
+
+
+
+
+# ============================================================
+# MAIN LOOP
+# ============================================================
+
+
+def main():
+
+
+
+    print(
+
+        "TOP MOVERS MODE ACTIVE"
+
+    )
+
+
+
+    print(
+
+        "AUTO LOOP EVERY 30 MINUTES"
+
+    )
+
+
+
+    print(
+
+        "AI REVIEW LAYER ACTIVE"
+
+    )
+
+
+
+
+
+    while True:
+
+
+
+        try:
+
+
+
+            run_auto_analytics()
+
+
+            run_scan()
+
+
+
+
+
+
+        except KeyboardInterrupt:
+
+
+
+            print()
+
+            print(
+
+                "SCANNER STOPPED BY USER"
+
+            )
+
+
+            break
+
+
+
+
+
+
+        except Exception as e:
+
+
+
+            print(
+
+                "MAIN LOOP ERROR",
+
+                e
+
+            )
+
+
+            traceback.print_exc()
+
+
+
+
+
+
+
+        print()
+
+
+
+        print(
+
+            "WAITING FOR NEXT SCAN"
+
+        )
+
+
+
+        print(
+
+            "NEXT SCAN IN 30 MINUTES"
+
+        )
+
+
+
+
+
+
+
+
+
+        try:
+
+
+
+            time.sleep(
+
+                SCAN_INTERVAL
+
+            )
+
+
+
+        except KeyboardInterrupt:
+
+
+
+            print()
+
+            print(
+
+                "EXIT REQUEST RECEIVED"
+
+            )
+
+
+            break
+
+
+
+
+
+
+
+
+
+
+# ============================================================
+# START
+# ============================================================
+
+
+if __name__ == "__main__":
+
+
+    try:
+
+
+
+        main()
+
+
+
+
+    except KeyboardInterrupt:
+
+
+
+        print()
+
+        print(
+
+            "MEMEHUNTER CLOSED"
+
+        )
+
+
+
+
+
+    except Exception as e:
+
+
+
+        print(
+
+            "FATAL ERROR:",
+
+            e
+
+        )
+
+
+        traceback.print_exc()
+
+
+
+
+# ============================================================
+# END MEMEHUNTER V8.9 FINAL
+# ============================================================
+FILE: scanners_v75\decision_engine.py
+# ============================================================
+# MEMEHUNTER V9
+# DECISION ENGINE V2
+#
+# SMART MONEY CONFIRMATION LAYER
+#
+# SAFE VERSION
+#
+# - Compatible with v75_pipeline.py
+# - Exposes calculate_direction()
+# - Smart Money only confirmation
+# - No Hunter Score modification
+# - No Strategy change
+#
+# ============================================================
+
+
+# ============================================================
+# NORMAL VOTE SCORE
+# ============================================================
+
+
+def calculate_vote_score(vote):
+
+    if not isinstance(vote, dict):
+        return 0, 0
+
+
+    direction = vote.get(
+        "direction",
+        "NEUTRAL"
+    )
+
+
+    try:
+        strength = float(
+            vote.get(
+                "strength",
+                0
+            )
+        )
+    except:
+        strength = 0
+
+
+    try:
+        weight = float(
+            vote.get(
+                "weight",
+                1
+            )
+        )
+    except:
+        weight = 1
+
+
+    score = strength * weight
+
+
+    if direction == "LONG":
+        return score, 0
+
+
+    if direction == "SHORT":
+        return 0, score
+
+
+    return 0, 0
+
+
+
+
+# ============================================================
+# SMART MONEY VALIDATION
+# ============================================================
+
+
+def validate_smart_money(vote):
+
+    if not isinstance(vote, dict):
+        return False
+
+
+    if vote.get(
+        "module"
+    ) != "SMART_MONEY":
+
+        return False
+
+
+    direction = vote.get(
+        "direction",
+        "NEUTRAL"
+    )
+
+
+    if direction not in (
+        "LONG",
+        "SHORT"
+    ):
+
+        return False
+
+
+    try:
+
+        confidence = float(
+            vote.get(
+                "confidence",
+                0
+            )
+        )
+
+    except:
+
+        confidence = 0
+
+
+
+    return confidence > 0
+
+
+
+
+# ============================================================
+# SMART MONEY ANALYSIS
+# ============================================================
+
+
+def analyze_smart_money(vote):
+
+
+    result = {
+
+        "confirmed": False,
+
+        "conflict": False,
+
+        "bonus": 0,
+
+        "reasons": []
+
+    }
+
+
+
+    if not validate_smart_money(vote):
+
+        return result
+
+
+
+    try:
+
+        confidence = float(
+            vote.get(
+                "confidence",
+                0
+            )
+        )
+
+    except:
+
+        confidence = 0
+
+
+
+    reasons = vote.get(
+        "reasons",
+        []
+    )
+
+
+    if isinstance(
+        reasons,
+        list
+    ):
+
+        result["reasons"].extend(
+            reasons
+        )
+
+
+
+    if confidence >= 70:
+
+        result["bonus"] = 10
+
+        result["confirmed"] = True
+
+
+
+    elif confidence >= 40:
+
+        result["bonus"] = 5
+
+        result["confirmed"] = True
+
+
+
+    return result
+
+
+
+
+# ============================================================
+# CONFIDENCE CALCULATION
+# ============================================================
+
+
+def calculate_confidence(
+        long_score,
+        short_score
+):
+
+
+    total = (
+        long_score
+        +
+        short_score
+    )
+
+
+    if total <= 0:
+
+        return 0
+
+
+
+    return round(
+
+        abs(
+            long_score - short_score
+        )
+        /
+        total
+        *
+        100,
+
+        2
+
+    )
+
+
+
+
+# ============================================================
+# MAIN DECISION ENGINE
+# ============================================================
+
+
+def calculate_direction(votes):
+
+
+    long_score = 0
+
+    short_score = 0
+
+
+    smart_money = None
+
+
+    processed = []
+
+
+
+    if not isinstance(
+        votes,
+        list
+    ):
+
+        votes = []
+
+
+
+    for vote in votes:
+
+
+
+        if not isinstance(
+            vote,
+            dict
+        ):
+
+            continue
+
+
+
+        if vote.get(
+            "module"
+        ) == "SMART_MONEY":
+
+
+            smart_money = vote
+
+            continue
+
+
+
+        long_part, short_part = calculate_vote_score(
+            vote
+        )
+
+
+        long_score += long_part
+
+        short_score += short_part
+
+
+        processed.append(
+            vote
+        )
+
+
+
+
+    # ========================================================
+    # BASE DIRECTION
+    # ========================================================
+
+
+    if long_score > short_score:
+
+        direction = "LONG"
+
+
+    elif short_score > long_score:
+
+        direction = "SHORT"
+
+
+    else:
+
+        direction = "WATCH"
+
+
+
+
+    confidence = calculate_confidence(
+
+        long_score,
+
+        short_score
+
+    )
+
+
+
+
+    # ========================================================
+    # SMART MONEY CONFIRMATION
+    # ========================================================
+
+
+    smart_analysis = analyze_smart_money(
+
+        smart_money
+
+    )
+
+
+
+    if smart_money:
+
+
+        sm_direction = smart_money.get(
+
+            "direction",
+
+            "NEUTRAL"
+
+        )
+
+
+
+        if sm_direction == direction:
+
+
+            confidence += smart_analysis.get(
+
+                "bonus",
+
+                0
+
+            )
+
+
+            smart_analysis["confirmed"] = True
+
+
+            smart_analysis["reasons"].append(
+
+                "SMART_MONEY_CONFIRMED"
+
+            )
+
+
+
+        elif direction in (
+
+            "LONG",
+
+            "SHORT"
+
+        ):
+
+
+            smart_analysis["conflict"] = True
+
+
+            smart_analysis["reasons"].append(
+
+                "SMART_MONEY_CONFLICT"
+
+            )
+
+
+
+        processed.append(
+
+            smart_money
+
+        )
+
+
+
+
+    confidence = min(
+
+        confidence,
+
+        100
+
+    )
+
+
+
+
+    # ========================================================
+    # SIGNAL LEVEL
+    # ========================================================
+
+
+    if confidence >= 85:
+
+        level = "ELITE"
+
+
+    elif confidence >= 70:
+
+        level = "STRONG"
+
+
+    elif confidence >= 55:
+
+        level = "WATCH"
+
+
+    else:
+
+        level = "NO_SIGNAL"
+
+
+
+
+    return {
+
+
+        "direction":
+
+            direction,
+
+
+        "confidence":
+
+            round(
+
+                confidence,
+
+                2
+
+            ),
+
+
+        "signal_level":
+
+            level,
+
+
+        "bullish_score":
+
+            round(
+
+                long_score,
+
+                2
+
+            ),
+
+
+        "bearish_score":
+
+            round(
+
+                short_score,
+
+                2
+
+            ),
+
+
+        "smart_money":
+
+            smart_money,
+
+
+        "smart_money_analysis":
+
+            smart_analysis,
+
+
+        "votes":
+
+            processed
+
+    }
+
+
+
+# ============================================================
+# END
+# ============================================================
+FILE: scanners_v75\ai\ai_manager.py
+"""
+============================================================
+MEMEHUNTER V9 AI MANAGER
+------------------------------------------------------------
+Main controller for AI Reviewer pipeline
+============================================================
+"""
+
+
+from .ai_config import (
+    AI_ENABLED,
+    AI_PROVIDER
+)
+
+
+from .ai_prompt import (
+    SYSTEM_PROMPT,
+    build_prompt
+)
+
+
+from .ai_parser import (
+    parse_ai_response
+)
+
+
+from .ai_models import (
+    AIReview
+)
+
+
+from .ai_logger import (
+    log_ai_request,
+    log_ai_response,
+    log_ai_error
+)
+
+
+from .providers.ollama_provider import (
+    OllamaProvider
+)
+
+
+
+class AIManager:
+    """
+    Main AI Controller
+    """
+
+
+    def __init__(self):
+
+        self.provider = None
+
+
+        if AI_PROVIDER == "ollama":
+
+            self.provider = OllamaProvider()
+
+
+
+    def review_signal(
+        self,
+        signal_data: dict
+    ) -> AIReview:
+        """
+        Review a MemeHunter signal.
+        """
+
+
+        # ---------------------------------
+        # AI Disabled
+        # ---------------------------------
+
+        if not AI_ENABLED:
+
+            return AIReview.failed(
+                "AI Disabled"
+            )
+
+
+        try:
+
+            # Build prompt
+
+            prompt = build_prompt(
+                signal_data
+            )
+
+
+            # Log request
+
+            log_ai_request(
+                prompt,
+                self.provider.model
+            )
+
+
+            # Call provider
+
+            result = self.provider.generate(
+                prompt,
+                SYSTEM_PROMPT
+            )
+
+
+            # Provider failed
+
+            if not result.get(
+                "success",
+                False
+            ):
+
+                log_ai_error(
+                    result.get(
+                        "error",
+                        "Unknown error"
+                    )
+                )
+
+
+                return AIReview.failed(
+                    result.get(
+                        "error",
+                        "AI Error"
+                    )
+                )
+
+
+
+            # Parse response
+
+            review = parse_ai_response(
+                result.get(
+                    "response",
+                    ""
+                )
+            )
+
+
+            # Metadata
+
+            review.provider = (
+                AI_PROVIDER
+            )
+
+            review.model = (
+                result.get(
+                    "model",
+                    ""
+                )
+            )
+
+            review.latency_ms = (
+                result.get(
+                    "latency_ms",
+                    0
+                )
+            )
+
+
+            # Log response
+
+            log_ai_response(
+                review.to_dict()
+            )
+
+
+            return review
+
+
+
+        except Exception as e:
+
+
+            log_ai_error(
+                str(e)
+            )
+
+
+            return AIReview.failed(
+                str(e)
+            )
+
+FILE: scanners_v75\ai\ai_prompt.py
+"""
+============================================================
+MEMEHUNTER V9 AI PROMPT
+------------------------------------------------------------
+Prompt Builder for Ollama AI Reviewer
+============================================================
+"""
+
+
+SYSTEM_PROMPT = """
+You are a Senior Cryptocurrency Futures Analyst.
+
+Your job is NOT to create trading signals.
+
+Your job is ONLY to REVIEW an already generated signal.
+
+You must NOT invent indicators.
+
+You must NOT change the Hunter Score.
+
+You must NOT change the Confidence.
+
+You must ONLY evaluate the quality of the signal.
+
+Return ONLY valid JSON.
+
+Never write explanations.
+
+Never write markdown.
+
+Never write code blocks.
+
+Never write additional text.
+
+The JSON schema MUST be:
+
+{
+    "approved": true,
+    "confidence": 90,
+    "risk": "LOW",
+    "summary": "short summary",
+    "pros": [
+        "...",
+        "..."
+    ],
+    "cons": [
+        "...",
+        "..."
+    ]
+}
+"""
+
+
+def build_prompt(signal_data: dict) -> str:
+    """
+    Build AI Prompt
+    """
+
+    prompt = f"""
+Review this trading signal.
+
+Signal Information
+
+Symbol:
+{signal_data.get("symbol")}
+
+Direction:
+{signal_data.get("direction")}
+
+Hunter Score:
+{signal_data.get("hunter_score")}
+
+Confidence:
+{signal_data.get("confidence")}
+
+Market Structure:
+{signal_data.get("market_structure")}
+
+Smart Money:
+{signal_data.get("smart_money")}
+
+Funding:
+{signal_data.get("funding")}
+
+Open Interest:
+{signal_data.get("open_interest")}
+
+Volume:
+{signal_data.get("volume")}
+
+Reason:
+{signal_data.get("reason")}
+
+Return ONLY JSON.
+"""
+
+    return prompt
+FILE: scanners_v75\hunter_score.py
+# ============================================================
+# MEMEHUNTER V8.9
+# HUNTER SCORE ENGINE
+#
+# Market Structure 55%
+# Derivatives      25%
+# Exhaustion       20%
+#
+# FIX:
+# - NO_REVERSAL bug fixed
+# - Exhaustion only active on real reversal
+# - Direction preserved from market engine
+#
+# ============================================================
+
+
+def clamp(
+        value,
+        minimum,
+        maximum
+):
+
+    return max(
+        minimum,
+        min(
+            value,
+            maximum
+        )
+    )
+
+
+
+# ============================================================
+# VOTE NORMALIZER
+# ============================================================
+
+
+def calculate_vote_score(
+        votes,
+        max_weight
+):
+
+
+    if not votes:
+
+        return 0
+
+
+
+    raw = 0
+
+
+
+    for vote in votes:
+
+
+        try:
+
+            strength = float(
+                vote.get(
+                    "strength",
+                    0
+                )
+            )
+
+
+            weight = float(
+                vote.get(
+                    "weight",
+                    0
+                )
+            )
+
+
+        except:
+
+            continue
+
+
+
+        raw += strength * weight
+
+
+
+    if max_weight <= 0:
+
+        return 0
+
+
+
+    score = (
+
+        raw /
+
+        (max_weight * 10)
+
+    ) * 100
+
+
+
+    return clamp(
+
+        score,
+
+        0,
+
+        100
+
+    )
+
+
+
+
+
+# ============================================================
+# EXHAUSTION SCORE
+# ============================================================
+
+
+def calculate_exhaustion_score(
+
+        market_structure
+
+):
+
+
+    setup = str(
+
+        market_structure.get(
+
+            "setup",
+
+            ""
+
+        )
+
+    )
+
+
+
+    # فقط reversal واقعی
+
+    if setup in (
+
+        "PUMP_EXHAUSTION_REVERSAL",
+
+        "DUMP_EXHAUSTION_REVERSAL"
+
+    ):
+
+        return 100
+
+
+
+    return 0
+
+
+
+
+
+# ============================================================
+# MAIN ENGINE
+# ============================================================
+
+
+def calculate_hunter_score(
+
+        market_structure,
+
+        derivatives,
+
+        exhaustion=None
+
+):
+
+
+    if not isinstance(
+            market_structure,
+            dict
+    ):
+
+        market_structure = {}
+
+
+
+    if not isinstance(
+            derivatives,
+            dict
+    ):
+
+        derivatives = {}
+
+
+
+
+
+    # ========================================================
+    # MARKET STRUCTURE
+    # ========================================================
+
+
+    market_raw = float(
+
+        market_structure.get(
+
+            "score",
+
+            0
+
+        )
+
+        or 0
+
+    )
+
+
+
+    market_score = (
+
+        market_raw /
+
+        70
+
+    ) * 55
+
+
+
+    market_score = clamp(
+
+        market_score,
+
+        0,
+
+        55
+
+    )
+
+
+
+
+
+    # ========================================================
+    # DERIVATIVES
+    # ========================================================
+
+
+    derivative_raw = calculate_vote_score(
+
+        derivatives.get(
+
+            "votes",
+
+            []
+
+        ),
+
+        30
+
+    )
+
+
+
+    derivative_score = (
+
+        derivative_raw /
+
+        100
+
+    ) * 25
+
+
+
+    derivative_score = clamp(
+
+        derivative_score,
+
+        0,
+
+        25
+
+    )
+
+
+
+
+
+    # ========================================================
+    # EXHAUSTION
+    # ========================================================
+
+
+    exhaustion_raw = calculate_exhaustion_score(
+
+        market_structure
+
+    )
+
+
+
+    exhaustion_score = (
+
+        exhaustion_raw /
+
+        100
+
+    ) * 20
+
+
+
+    exhaustion_score = clamp(
+
+        exhaustion_score,
+
+        0,
+
+        20
+
+    )
+
+
+
+
+
+    # ========================================================
+    # FINAL SCORE
+    # ========================================================
+
+
+    total = (
+
+        market_score
+
+        +
+
+        derivative_score
+
+        +
+
+        exhaustion_score
+
+    )
+
+
+
+    total = clamp(
+
+        total,
+
+        0,
+
+        100
+
+    )
+
+
+
+
+
+    return {
+
+
+        "total_score":
+
+            round(
+
+                total,
+
+                2
+
+            ),
+
+
+
+        "direction":
+
+            market_structure.get(
+
+                "direction",
+
+                "NEUTRAL"
+
+            ),
+
+
+
+        "setup":
+
+            market_structure.get(
+
+                "setup",
+
+                ""
+
+            ),
+
+
+
+        "reason":
+
+            market_structure.get(
+
+                "reason",
+
+                []
+
+            ),
+
+
+
+        "market_structure":
+
+        {
+
+            "score":
+
+                round(
+
+                    market_score,
+
+                    2
+
+                ),
+
+            "max":
+
+                55
+
+        },
+
+
+
+        "derivatives":
+
+        {
+
+            "score":
+
+                round(
+
+                    derivative_score,
+
+                    2
+
+                ),
+
+            "max":
+
+                25
+
+        },
+
+
+
+        "exhaustion":
+
+        {
+
+            "score":
+
+                round(
+
+                    exhaustion_score,
+
+                    2
+
+                ),
+
+            "max":
+
+                20
+
+        },
+
+
+
+        "breakdown":
+
+        {
+
+            "market_structure":
+
+                round(
+
+                    market_score,
+
+                    2
+
+                ),
+
+
+            "derivatives":
+
+                round(
+
+                    derivative_score,
+
+                    2
+
+                ),
+
+
+            "exhaustion":
+
+                round(
+
+                    exhaustion_score,
+
+                    2
+
+                )
+
+        }
+
+    }
+
+
+# ============================================================
+# END
+# ============================================================
+FILE: scanners_v75\signal_level.py
+# ============================================================
+# MEMEHUNTER V8.9
+# SIGNAL LEVEL ENGINE
+#
+# Compatible with V75 Pipeline
+#
+# Inputs:
+# total_score
+# market_score
+# derivatives_score
+# exhaustion_score
+# confidence
+#
+# ============================================================
+
+
+
+def get_signal_level(
+
+        total_score,
+
+        market_score=0,
+
+        derivatives_score=0,
+
+        exhaustion_score=0,
+
+        confidence=0
+
+):
+
+
+    # --------------------------------------------------------
+    # Base Hunter Score
+    # --------------------------------------------------------
+
+    final_score = total_score
+
+
+
+    # --------------------------------------------------------
+    # Confidence adjustment
+    #
+    # Confidence improves quality assessment
+    # but does not replace Hunter Score.
+    #
+    # --------------------------------------------------------
+
+    if confidence >= 85:
+
+        final_score += 15
+
+
+    elif confidence >= 80:
+
+        final_score += 10
+
+
+    elif confidence >= 60:
+
+        final_score += 5
+
+
+
+    # --------------------------------------------------------
+    # Signal Mapping
+    # --------------------------------------------------------
+
+    if final_score >= 85:
+
+        return "ELITE"
+
+
+
+    elif final_score >= 75:
+
+        return "STRONG"
+
+
+
+    elif final_score >= 65:
+
+        return "SETUP"
+
+
+
+    elif final_score >= 50:
+
+        return "WATCH"
+
+
+
+    # --------------------------------------------------------
+    # V8.9 Decision Engine Bridge
+    #
+    # Allows strong directional confidence
+    # without modifying Hunter Score core.
+    #
+    # --------------------------------------------------------
+
+    elif confidence >= 80 and total_score >= 20:
+
+        return "WATCH"
+
+
+
+    else:
+
+        return "NO_SIGNAL"
+FILE: config.py
+# ============================================================
+# MEMEHUNTER AI V7
+# CONFIGURATION
+# ============================================================
+
+
+# ============================================================
+# BINANCE FUTURES
+# ============================================================
+
+BINANCE_FUTURES_URL = "https://fapi.binance.com"
+
+
+
+
+# ============================================================
+# DEVELOPMENT MODE
+# ============================================================
+
+DEV_MODE = True
+
+# ============================================================
+# DEV TEST SYMBOLS
+# ============================================================
+
+TEST_SYMBOLS = [
+
+    "0GUSDT",
+    "AKEUSDT",
+    "KORUUSDT",
+    "BILLUSDT",
+    "LABUSDT",
+    "SXTUSDT",
+    "EVAAUSDT",
+    "TUSDT",
+    "ONEUSDT",
+    "ERAUSDT"
+
+]
+
+
+
+
+
+# ============================================================
+# SCANNER SETTINGS
+# ============================================================
+
+
+MAX_WORKERS = 5
+
+
+
+TIMEFRAMES = {
+
+    "fast": "5m",
+
+    "medium": "15m",
+
+    "slow": "1h"
+
+}
+
+
+
+
+
+# ============================================================
+# MEMEHUNTER V8.7 SIGNAL SETTINGS
+# ============================================================
+
+
+# حداقل امتیاز عبور از فیلتر نهایی
+
+MIN_SIGNAL_SCORE = 60
+
+
+
+# حداقل Confidence برای تایید جهت
+
+MIN_DIRECTION_CONFIDENCE = 70
+
+
+
+# حالت DEV
+
+DEV_MODE = True
+
+
+
+# تعداد Thread ها
+
+MAX_WORKERS = 10
+
+
+
+
+
+
+
+# ============================================================
+# INDICATORS
+# ============================================================
+
+
+RSI_PERIOD = 14
+
+
+
+# EMA اصلی فعلی پروژه
+
+EMA_FAST = 8
+
+
+EMA_SLOW = 21
+
+
+
+VOLUME_PERIOD = 20
+
+
+
+VOLUME_SPIKE_MULTIPLIER = 2
+
+
+
+
+
+# ============================================================
+# TELEGRAM SETTINGS
+# ============================================================
+
+
+TELEGRAM_TOKEN = "..."
+
+
+TELEGRAM_CHAT_ID = "..."

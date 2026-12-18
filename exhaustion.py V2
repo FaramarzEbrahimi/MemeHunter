@@ -1,0 +1,199 @@
+# ============================================================
+# MEMEHUNTER AI V2
+# EXHAUSTION ENGINE V2
+# PUMP / DUMP REVERSAL DETECTOR
+# ============================================================
+
+
+def detect_pump_exhaustion(df):
+
+
+    result = {
+
+
+        "pump_exhaustion": False,
+
+        "dump_capitulation": False,
+
+        "score": 0,
+
+        "reasons": []
+
+    }
+
+
+
+    if df is None or len(df) < 20:
+
+
+        return result
+
+
+
+
+
+    last = df.iloc[-1]
+
+
+
+    close = float(last["close"])
+
+    volume = float(last["volume"])
+
+
+
+
+
+    # میانگین حجم
+
+
+    avg_volume = df["volume"].rolling(20).mean().iloc[-1]
+
+
+
+    # تغییر قیمت
+
+
+    price_change = (
+
+        (close - float(df["close"].iloc[-20]))
+
+        /
+
+        float(df["close"].iloc[-20])
+
+    ) * 100
+
+
+
+
+
+    # ========================================================
+    # PUMP EXHAUSTION
+    # ========================================================
+
+
+    if price_change > 20:
+
+
+        result["score"] += 20
+
+
+        result["reasons"].append(
+
+            "Strong Pump"
+
+        )
+
+
+
+    if volume > avg_volume * 2:
+
+
+        result["score"] += 15
+
+
+        result["reasons"].append(
+
+            "Volume Explosion"
+
+        )
+
+
+
+
+
+    if price_change > 50:
+
+
+        result["score"] += 20
+
+
+        result["reasons"].append(
+
+            "Extreme Extension"
+
+        )
+
+
+
+
+
+    if result["score"] >= 35:
+
+
+        result["pump_exhaustion"] = True
+
+
+
+
+
+
+    # ========================================================
+    # DUMP CAPITULATION
+    # ========================================================
+
+
+    result["score"] = 0
+
+
+
+    result["reasons"] = []
+
+
+
+
+
+    if price_change < -20:
+
+
+        result["score"] += 20
+
+
+        result["reasons"].append(
+
+            "Strong Dump"
+
+        )
+
+
+
+    if volume > avg_volume * 2:
+
+
+        result["score"] += 15
+
+
+        result["reasons"].append(
+
+            "Sell Volume Explosion"
+
+        )
+
+
+
+    if price_change < -50:
+
+
+        result["score"] += 20
+
+
+        result["reasons"].append(
+
+            "Extreme Capitulation"
+
+        )
+
+
+
+
+    if result["score"] >= 35:
+
+
+        result["dump_capitulation"] = True
+
+
+
+
+
+    return result

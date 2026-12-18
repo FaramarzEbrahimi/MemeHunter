@@ -1,0 +1,5302 @@
+
+
+    if not isinstance(decision, dict):
+        return reasons
+
+
+
+    # -----------------------------
+    # 1) Direct reasons
+    # -----------------------------
+
+    direct = decision.get("reason")
+
+
+    if direct:
+
+        if isinstance(direct, list):
+
+            reasons.extend(
+                [
+                    str(x)
+                    for x in direct
+                ]
+            )
+
+        else:
+
+            reasons.append(
+                str(direct)
+            )
+
+
+
+    # -----------------------------
+    # 2) Votes
+    # -----------------------------
+
+    votes = decision.get(
+        "votes",
+        []
+    )
+
+
+    if isinstance(votes, list):
+
+        for vote in votes:
+
+            if not isinstance(vote, dict):
+                continue
+
+
+            reason = (
+
+                vote.get("reason")
+
+                or
+
+                vote.get("reasons")
+
+                or
+
+                vote.get("name")
+
+                or
+
+                vote.get("module")
+
+            )
+
+
+            if reason:
+
+                if isinstance(reason, list):
+
+                    reasons.extend(
+                        [
+                            str(x)
+                            for x in reason
+                        ]
+                    )
+
+                else:
+
+                    reasons.append(
+                        str(reason)
+                    )
+
+
+
+    # -----------------------------
+    # 3) Market Structure
+    # -----------------------------
+
+    market = decision.get(
+        "market_structure",
+        {}
+    )
+
+
+    if isinstance(market, dict):
+
+        rs = market.get(
+            "reason",
+            []
+        )
+
+
+        if isinstance(rs, list):
+
+            reasons.extend(
+                [
+                    str(x)
+                    for x in rs
+                ]
+            )
+
+
+
+    # -----------------------------
+    # 4) Hunter breakdown
+    # -----------------------------
+
+    hunter = decision.get(
+        "hunter_score",
+        {}
+    )
+
+
+    if isinstance(hunter, dict):
+
+        rs = hunter.get(
+            "reason",
+            []
+        )
+
+
+        if isinstance(rs, list):
+
+            reasons.extend(
+                [
+                    str(x)
+                    for x in rs
+                ]
+            )
+
+
+
+    # -----------------------------
+    # Cleanup
+    # -----------------------------
+
+    cleaned = []
+
+
+    for r in reasons:
+
+        r = str(r).strip()
+
+
+        if r and r not in cleaned:
+
+            cleaned.append(r)
+
+
+
+    return cleaned
+
+
+
+
+
+# ============================================================
+# MAIN FORMATTER
+# ============================================================
+
+
+def format_trade_signal(
+
+        symbol,
+
+        price,
+
+        atr,
+
+        decision,
+
+        hunter
+
+):
+
+
+    if not isinstance(
+
+        decision,
+
+        dict
+
+    ):
+
+        decision = {}
+
+
+
+    if not isinstance(
+
+        hunter,
+
+        dict
+
+    ):
+
+        hunter = {}
+
+
+
+
+
+    direction = decision.get(
+
+        "direction",
+
+        "WATCH"
+
+    )
+
+
+
+    confidence = float(
+
+        decision.get(
+
+            "confidence",
+
+            0
+
+        )
+
+        or 0
+
+    )
+
+
+
+    signal_level = decision.get(
+
+        "signal_level",
+
+        "IGNORE"
+
+    )
+
+
+
+    hunter_score = float(
+
+        hunter.get(
+
+            "total_score",
+
+            0
+
+        )
+
+        or 0
+
+    )
+
+
+
+
+
+    levels = calculate_trade_levels(
+
+        direction,
+
+        price,
+
+        atr
+
+    )
+
+
+
+
+
+    reasons = extract_reasons(
+
+        decision
+
+    )
+
+
+
+
+
+    risk = calculate_risk_level(
+
+        signal_level,
+
+        confidence
+
+    )
+
+
+
+
+
+
+
+    return {
+
+
+
+        "symbol":
+
+            symbol,
+
+
+
+        "direction":
+
+            direction,
+
+
+
+        "confidence":
+
+            round(
+
+                confidence,
+
+                2
+
+            ),
+
+
+
+        # compatibility
+
+        "direction_confidence":
+
+            round(
+
+                confidence,
+
+                2
+
+            ),
+
+
+
+        "signal_level":
+
+            signal_level,
+
+
+
+        "hunter_score":
+
+            round(
+
+                hunter_score,
+
+                2
+
+            ),
+
+
+
+        "signal_quality":
+
+            risk,
+
+
+
+        "risk_level":
+
+            risk,
+
+
+
+        "entry_zone":
+
+            levels.get(
+
+                "entry_zone"
+
+            ),
+
+
+
+        "stop_loss":
+
+            levels.get(
+
+                "stop_loss"
+
+            ),
+
+
+
+        # NEW + OLD COMPATIBILITY
+
+        "take_profit_1":
+
+            levels.get(
+
+                "take_profit_1"
+
+            ),
+
+
+
+        "take_profit_2":
+
+            levels.get(
+
+                "take_profit_2"
+
+            ),
+
+
+
+        "tp1":
+
+            levels.get(
+
+                "take_profit_1"
+
+            ),
+
+
+
+        "tp2":
+
+            levels.get(
+
+                "take_profit_2"
+
+            ),
+
+
+
+        "reasons":
+
+            reasons,
+
+
+
+        "reason":
+
+            reasons
+
+    }
+
+
+
+
+
+# ============================================================
+# COMPATIBILITY WRAPPER
+# ============================================================
+
+
+def format_signal(
+
+        symbol,
+
+        result
+
+):
+
+
+    try:
+
+
+        decision = result.get(
+
+            "decision",
+
+            {}
+
+        )
+
+
+
+        hunter = result.get(
+
+            "hunter_score",
+
+            {}
+
+        )
+
+
+
+        data = result.get(
+
+            "data",
+
+            {}
+
+        )
+
+
+
+        price = data.get(
+
+            "price",
+
+            data.get(
+
+                "last_price",
+
+                0
+
+            )
+
+        )
+
+
+
+        atr = data.get(
+
+            "atr",
+
+            0
+
+        )
+
+
+
+        if not atr:
+
+            atr = price * 0.01
+
+
+
+
+
+        return format_trade_signal(
+
+            symbol,
+
+            price,
+
+            atr,
+
+            decision,
+
+            hunter
+
+        )
+
+
+
+
+    except Exception as e:
+
+
+        print(
+
+            f"TRADE FORMATTER ERROR: {symbol} {e}"
+
+        )
+
+
+        return {
+
+
+            "symbol":
+
+                symbol,
+
+
+            "direction":
+
+                "WATCH",
+
+
+            "signal_level":
+
+                "IGNORE",
+
+
+            "confidence":
+
+                0,
+
+
+            "error":
+
+                str(e)
+
+        }
+
+
+
+# ============================================================
+# END OF TRADE FORMATTER
+# ============================================================
+
+
+============================================================
+FILE: scanners_v75\v8_engine.py
+SIZE: 11992 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER V8.9
+# V8 ENGINE
+#
+# SMART MONEY CONFIRMATION INTEGRATION
+#
+# SAFE FINAL VERSION
+#
+# Pipeline:
+#
+# Market Structure
+# Derivatives
+# Hunter Score
+# Smart Money Confirmation
+# Early Reversal
+# Decision
+# Trade Formatter
+#
+# RULES:
+# - NO Hunter Score modification
+# - NO strategy change
+# - NO architecture change
+# ============================================================
+
+
+from api.v75_data import get_v75_market_data
+
+
+from scanners_v75.market_structure_engine import (
+    calculate_market_structure
+)
+
+
+from scanners_v75.derivatives_engine import (
+    calculate_derivatives_score
+)
+
+
+from scanners_v75.hunter_score import (
+    calculate_hunter_score
+)
+
+
+from scanners_v75.trade_formatter import (
+    format_trade_signal
+)
+
+
+from scanners_v75.early_reversal_engine import (
+    calculate_early_reversal
+)
+
+
+from scanners_v75.smart_money_adapter import (
+    get_smart_money_vote
+)
+
+
+
+# ============================================================
+# SIGNAL LEVEL
+# ============================================================
+
+
+def calculate_signal_level(score, confidence):
+
+    try:
+        score = float(score)
+    except:
+        score = 0
+
+
+    try:
+        confidence = float(confidence)
+    except:
+        confidence = 0
+
+
+
+    if score >= 85 and confidence >= 85:
+        return "ELITE"
+
+
+    if score >= 75 and confidence >= 75:
+        return "STRONG"
+
+
+    if score >= 60 and confidence >= 65:
+        return "WATCH"
+
+
+    return "IGNORE"
+
+
+
+
+
+# ============================================================
+# DIRECTION CONFIDENCE
+# ============================================================
+
+
+def calculate_direction_confidence(market_structure):
+
+
+    votes = market_structure.get(
+        "votes",
+        []
+    )
+
+
+    if not isinstance(votes,list) or not votes:
+        return 0
+
+
+
+    long_power = 0
+    short_power = 0
+
+
+
+    for vote in votes:
+
+
+        if not isinstance(vote,dict):
+            continue
+
+
+
+        try:
+            strength = float(
+                vote.get(
+                    "strength",
+                    0
+                )
+            )
+        except:
+            strength = 0
+
+
+
+        try:
+            weight = float(
+                vote.get(
+                    "weight",
+                    1
+                )
+            )
+        except:
+            weight = 1
+
+
+
+        power = strength * weight
+
+
+
+        if vote.get("direction") == "LONG":
+
+            long_power += power
+
+
+
+        elif vote.get("direction") == "SHORT":
+
+            short_power += power
+
+
+
+
+    total = long_power + short_power
+
+
+    if total <= 0:
+        return 0
+
+
+
+    return round(
+
+        max(
+            long_power,
+            short_power
+        )
+        /
+        total
+        *
+        100,
+
+        2
+
+    )
+
+
+
+
+
+# ============================================================
+# BUILD DECISION
+# ============================================================
+
+
+def build_decision(
+
+        market_structure,
+
+        derivatives,
+
+        hunter_score=0,
+
+        early_signal=None,
+
+        smart_money_vote=None
+
+):
+
+
+    if not isinstance(
+        market_structure,
+        dict
+    ):
+
+        market_structure={}
+
+
+
+    direction = market_structure.get(
+
+        "direction",
+
+        "NEUTRAL"
+
+    )
+
+
+
+    setup = market_structure.get(
+
+        "setup",
+
+        "NO_REVERSAL"
+
+    )
+
+
+
+    try:
+
+        hunter_score=float(
+            hunter_score
+        )
+
+    except:
+
+        hunter_score=0
+
+
+
+
+    direction_conf = calculate_direction_confidence(
+
+        market_structure
+
+    )
+
+
+
+    confidence=(
+
+        hunter_score * 0.7
+
+        +
+
+        direction_conf * 0.3
+
+    )
+
+
+
+    reasons=[]
+
+
+
+    market_reason = market_structure.get(
+
+        "reason",
+
+        []
+
+    )
+
+
+    if isinstance(
+        market_reason,
+        list
+    ):
+
+        reasons.extend(
+            market_reason
+        )
+
+
+
+
+
+    # ========================================================
+    # SMART MONEY CONFIRMATION ONLY
+    # ========================================================
+
+
+    if isinstance(
+        smart_money_vote,
+        dict
+    ):
+
+
+        sm_direction = smart_money_vote.get(
+
+            "direction",
+
+            "NEUTRAL"
+
+        )
+
+
+        try:
+
+            sm_confidence=float(
+
+                smart_money_vote.get(
+
+                    "confidence",
+
+                    0
+
+                )
+
+            )
+
+        except:
+
+            sm_confidence=0
+
+
+
+        sm_reasons = smart_money_vote.get(
+
+            "reasons",
+
+            []
+
+        )
+
+
+
+        if isinstance(
+            sm_reasons,
+            list
+        ):
+
+            reasons.extend(
+                sm_reasons
+            )
+
+
+
+
+        if sm_direction == direction:
+
+
+            confidence += min(
+
+                sm_confidence * 0.10,
+
+                10
+
+            )
+
+
+            reasons.append(
+
+                "SMART_MONEY_CONFIRMED"
+
+            )
+
+
+
+
+        elif (
+
+            sm_direction in
+            (
+                "LONG",
+                "SHORT"
+            )
+
+            and
+
+            direction in
+            (
+                "LONG",
+                "SHORT"
+            )
+
+        ):
+
+
+            confidence -= min(
+
+                sm_confidence * 0.10,
+
+                10
+
+            )
+
+
+            reasons.append(
+
+                "SMART_MONEY_CONFLICT"
+
+            )
+
+
+
+
+
+    # ========================================================
+    # EARLY REVERSAL
+    # ========================================================
+
+
+    if isinstance(
+        early_signal,
+        dict
+    ):
+
+
+        if early_signal.get(
+            "signal",
+            False
+        ):
+
+
+            early_direction = early_signal.get(
+                "direction"
+            )
+
+
+            try:
+
+                early_score=float(
+
+                    early_signal.get(
+
+                        "early_score",
+
+                        0
+
+                    )
+
+                )
+
+            except:
+
+                early_score=0
+
+
+
+
+            if early_direction in (
+
+                "LONG",
+                "SHORT"
+
+            ) and early_score >= 85:
+
+
+                direction = early_direction
+
+
+                confidence=max(
+
+                    confidence,
+
+                    early_score
+
+                )
+
+
+                reasons.append(
+
+                    "EARLY_REVERSAL"
+
+                )
+
+
+
+
+
+
+    # ========================================================
+    # HUNTER SCORE PROTECTION
+    # ========================================================
+
+
+    if hunter_score < 60:
+
+
+        direction="WATCH"
+
+
+        confidence=min(
+
+            confidence,
+
+            55
+
+        )
+
+
+
+
+
+    confidence=min(
+
+        max(
+            confidence,
+            0
+        ),
+
+        100
+
+    )
+
+
+
+    level=calculate_signal_level(
+
+        hunter_score,
+
+        confidence
+
+    )
+
+
+
+
+
+    return {
+
+
+        "direction":
+
+            direction,
+
+
+        "confidence":
+
+            round(
+                confidence,
+                2
+            ),
+
+
+        "signal_level":
+
+            level,
+
+
+        "hunter_score":
+
+            round(
+                hunter_score,
+                2
+            ),
+
+
+        "setup":
+
+            setup,
+
+
+        "reason":
+
+            list(
+                dict.fromkeys(
+                    reasons
+                )
+            ),
+
+
+        "early_signal":
+
+            early_signal,
+
+
+        "smart_money":
+
+            smart_money_vote
+
+
+    }
+
+
+
+
+
+# ============================================================
+# PROCESS SYMBOL
+# ============================================================
+
+
+def process_v8_symbol(symbol):
+
+
+    try:
+
+
+        data=get_v75_market_data(symbol)
+
+
+
+        if not data:
+
+            return None
+
+
+
+
+        momentum=data.get(
+
+            "momentum",
+
+            {}
+
+        )
+
+
+
+        market_structure=calculate_market_structure(
+
+            momentum.get("24h",0),
+
+            momentum.get("15m",0),
+
+            momentum.get("5m",0),
+
+            momentum.get("1m",0)
+
+        )
+
+
+
+
+
+        volume=data.get(
+
+            "volume",
+
+            {}
+
+        )
+
+
+
+        derivatives=calculate_derivatives_score(
+
+            data.get(
+                "oi_change",
+                0
+            ),
+
+            data.get(
+                "oi_momentum",
+                0
+            ),
+
+            volume.get(
+                "volume_ratio",
+                0
+            ),
+
+            volume.get(
+                "acceleration",
+                0
+            ),
+
+            data.get(
+                "funding",
+                0
+            )
+
+        )
+
+
+
+
+
+        # SMART MONEY SINGLE CALL
+
+
+        smart_money_vote=get_smart_money_vote(
+
+            symbol
+
+        )
+
+
+
+        if not isinstance(
+            smart_money_vote,
+            dict
+        ):
+
+
+            smart_money_vote={
+
+                "module":
+                    "SMART_MONEY",
+
+                "direction":
+                    "NEUTRAL",
+
+                "confidence":
+                    0,
+
+                "strength":
+                    0,
+
+                "reasons":
+                    [
+                        "INVALID_SMART_MONEY"
+                    ]
+
+            }
+
+
+
+
+
+
+        hunter=calculate_hunter_score(
+
+            market_structure,
+
+            derivatives
+
+        )
+
+
+
+
+
+        early_signal=calculate_early_reversal(
+
+            data
+
+        )
+
+
+
+
+
+
+        decision=build_decision(
+
+            market_structure,
+
+            derivatives,
+
+            hunter.get(
+                "total_score",
+                0
+            ),
+
+            early_signal,
+
+            smart_money_vote
+
+        )
+
+
+
+
+
+        smart_raw=smart_money_vote.get(
+
+            "raw",
+
+            {}
+
+        )
+
+
+
+
+
+        trade=format_trade_signal(
+
+            symbol,
+
+            data.get(
+                "price",
+                0
+            ),
+
+            data.get(
+                "atr",
+                0
+            ),
+
+            decision,
+
+            hunter
+
+        )
+
+
+
+        trade["smart_money"]=smart_raw
+
+        trade["smart_money_vote"]=smart_money_vote
+
+
+
+
+
+        return {
+
+
+            "symbol":
+
+                symbol,
+
+
+            "data":
+
+                data,
+
+
+            "market_structure":
+
+                market_structure,
+
+
+            "derivatives":
+
+                derivatives,
+
+
+            "hunter_score":
+
+                hunter,
+
+
+            "smart_money":
+
+                smart_raw,
+
+
+            "smart_money_vote":
+
+                smart_money_vote,
+
+
+            "early_signal":
+
+                early_signal,
+
+
+            "decision":
+
+                decision,
+
+
+            "trade":
+
+                trade
+
+
+        }
+
+
+
+
+
+    except Exception as e:
+
+
+        print(
+            f"V8 ENGINE ERROR {symbol}: {e}"
+        )
+
+
+        return None
+
+
+
+
+
+# ============================================================
+# END
+# ============================================================
+
+
+============================================================
+FILE: scanners_v75\vote_collector.py
+SIZE: 4470 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER V8.9
+# VOTE COLLECTOR
+#
+# FINAL SMART MONEY COMPATIBILITY
+#
+# Pipeline:
+#
+# Market Votes
+# Derivatives Votes
+# Smart Money Vote
+#        |
+# Decision Engine
+#
+# RULES:
+# - NO strategy change
+# - NO Hunter Score change
+# - Smart Money = confirmation layer
+# ============================================================
+
+
+import os
+import sys
+
+
+
+# ============================================================
+# PROJECT ROOT
+# ============================================================
+
+
+ROOT = os.path.dirname(
+
+    os.path.dirname(
+
+        os.path.abspath(__file__)
+
+    )
+
+)
+
+
+if ROOT not in sys.path:
+
+    sys.path.insert(
+        0,
+        ROOT
+    )
+
+
+
+
+
+# ============================================================
+# SMART MONEY
+# ============================================================
+
+
+from scanners_v75.smart_money_adapter import (
+
+    get_smart_money_vote
+
+)
+
+
+
+
+
+# ============================================================
+# SAFE NORMALIZER
+# ============================================================
+
+
+def normalize_vote(vote):
+
+
+    if not isinstance(
+        vote,
+        dict
+    ):
+
+        return {
+
+
+            "module":
+
+                "UNKNOWN",
+
+
+            "direction":
+
+                "NEUTRAL",
+
+
+            "confidence":
+
+                0,
+
+
+            "strength":
+
+                0,
+
+
+            "weight":
+
+                1,
+
+
+            "reasons":
+
+                []
+
+        }
+
+
+
+    vote.setdefault(
+        "direction",
+        "NEUTRAL"
+    )
+
+
+    vote.setdefault(
+        "confidence",
+        0
+    )
+
+
+    vote.setdefault(
+        "strength",
+        0
+    )
+
+
+    vote.setdefault(
+        "weight",
+        1
+    )
+
+
+    vote.setdefault(
+        "reasons",
+        []
+    )
+
+
+    return vote
+
+
+
+
+
+# ============================================================
+# COLLECT VOTES
+# ============================================================
+
+
+def collect_votes(
+
+        symbol,
+
+        market_data=None,
+
+        derivatives_data=None
+
+):
+
+
+    votes=[]
+
+
+
+
+    # ========================================================
+    # SMART MONEY
+    # ========================================================
+
+
+    try:
+
+
+        smart_vote=get_smart_money_vote(
+
+            symbol
+
+        )
+
+
+        smart_vote=normalize_vote(
+
+            smart_vote
+
+        )
+
+
+        votes.append(
+
+            smart_vote
+
+        )
+
+
+
+    except Exception as e:
+
+
+        votes.append(
+
+
+            {
+
+
+                "module":
+
+                    "SMART_MONEY",
+
+
+                "direction":
+
+                    "NEUTRAL",
+
+
+                "confidence":
+
+                    0,
+
+
+                "strength":
+
+                    0,
+
+
+                "weight":
+
+                    1,
+
+
+                "reasons":
+
+                    [
+
+                        "SMART_MONEY_ERROR"
+
+                    ],
+
+
+                "error":
+
+                    str(e)
+
+            }
+
+
+        )
+
+
+
+
+
+    # ========================================================
+    # EXISTING MODULES PLACEHOLDER
+    #
+    # DO NOT CHANGE
+    #
+    # Existing V8 voting modules remain untouched
+    #
+    # ========================================================
+
+
+
+    if isinstance(
+
+        market_data,
+
+        dict
+
+    ):
+
+
+        pass
+
+
+
+
+
+    if isinstance(
+
+        derivatives_data,
+
+        dict
+
+    ):
+
+
+        pass
+
+
+
+
+
+    return votes
+
+
+
+
+
+# ============================================================
+# TEST
+# ============================================================
+
+
+TEST_SYMBOLS=[
+
+    "BTCUSDT",
+
+    "ETHUSDT",
+
+    "SOLUSDT"
+
+]
+
+
+
+
+
+def main():
+
+
+    print()
+
+    print("="*60)
+
+    print(
+
+        "MEMEHUNTER V8.9 VOTE COLLECTOR TEST"
+
+    )
+
+    print("="*60)
+
+
+
+
+    for symbol in TEST_SYMBOLS:
+
+
+        print()
+
+        print(
+
+            "SYMBOL:",
+
+            symbol
+
+        )
+
+
+        result=collect_votes(
+
+            symbol
+
+        )
+
+
+        for vote in result:
+
+            print(vote)
+
+
+
+
+
+if __name__=="__main__":
+
+
+    main()
+
+
+
+============================================================
+FILE: scanners_v75\__init__.py
+SIZE: 0 bytes
+============================================================
+
+
+
+
+============================================================
+FILE: scanners_v75\ai\ai_config.py
+SIZE: 1748 bytes
+============================================================
+
+"""
+============================================================
+MEMEHUNTER V9 AI CONFIG
+------------------------------------------------------------
+Central configuration for AI Reviewer
+============================================================
+"""
+
+# ---------------------------------------------------------
+# MASTER SWITCH
+# ---------------------------------------------------------
+
+AI_ENABLED = True
+
+# ---------------------------------------------------------
+# PROVIDER
+# ---------------------------------------------------------
+
+AI_PROVIDER = "ollama"
+
+# ---------------------------------------------------------
+# MODEL
+# ---------------------------------------------------------
+
+AI_MODEL = "qwen3:8b"
+
+# ---------------------------------------------------------
+# CONNECTION
+# ---------------------------------------------------------
+
+OLLAMA_HOST = "http://localhost:11434"
+
+AI_TIMEOUT = 20
+
+AI_MAX_RETRIES = 2
+
+# ---------------------------------------------------------
+# RESPONSE
+# ---------------------------------------------------------
+
+AI_EXPECT_JSON = True
+
+AI_VALIDATE_RESPONSE = True
+
+# ---------------------------------------------------------
+# LOGGING
+# ---------------------------------------------------------
+
+AI_ENABLE_LOG = True
+
+AI_LOG_FOLDER = "logs"
+
+AI_LOG_FILE = "ai_reviewer.log"
+
+# ---------------------------------------------------------
+# PERFORMANCE
+# ---------------------------------------------------------
+
+SAVE_RAW_RESPONSE = True
+
+SAVE_PROMPT = False
+
+MEASURE_LATENCY = True
+
+# ---------------------------------------------------------
+# VERSION
+# ---------------------------------------------------------
+
+AI_VERSION = "1.0.0"
+
+
+============================================================
+FILE: scanners_v75\ai\ai_logger.py
+SIZE: 2562 bytes
+============================================================
+
+"""
+============================================================
+MEMEHUNTER V9 AI LOGGER
+------------------------------------------------------------
+Logging system for AI Reviewer
+============================================================
+"""
+
+
+import os
+import json
+import logging
+from datetime import datetime
+
+
+from .ai_config import (
+    AI_LOG_FOLDER,
+    AI_LOG_FILE,
+    AI_ENABLE_LOG
+)
+
+
+# ---------------------------------------------------------
+# Create log directory
+# ---------------------------------------------------------
+
+os.makedirs(
+    AI_LOG_FOLDER,
+    exist_ok=True
+)
+
+
+# ---------------------------------------------------------
+# Logger Setup
+# ---------------------------------------------------------
+
+logger = logging.getLogger(
+    "MemeHunter_AI"
+)
+
+
+if not logger.handlers:
+
+    logger.setLevel(logging.INFO)
+
+
+    file_handler = logging.FileHandler(
+        os.path.join(
+            AI_LOG_FOLDER,
+            AI_LOG_FILE
+        ),
+        encoding="utf-8"
+    )
+
+
+    formatter = logging.Formatter(
+        "%(asctime)s | %(levelname)s | %(message)s"
+    )
+
+
+    file_handler.setFormatter(
+        formatter
+    )
+
+
+    logger.addHandler(
+        file_handler
+    )
+
+
+# ---------------------------------------------------------
+# Public Functions
+# ---------------------------------------------------------
+
+
+def log_ai_event(
+    event: str,
+    data: dict
+):
+    """
+    General AI event logger.
+    """
+
+
+    if not AI_ENABLE_LOG:
+        return
+
+
+    try:
+
+        payload = {
+
+            "event": event,
+
+            "time": datetime.utcnow().isoformat(),
+
+            "data": data
+
+        }
+
+
+        logger.info(
+            json.dumps(
+                payload,
+                ensure_ascii=False
+            )
+        )
+
+
+    except Exception as e:
+
+        logger.error(
+            f"LOGGER ERROR: {e}"
+        )
+
+
+
+def log_ai_request(
+    prompt: str,
+    model: str
+):
+    """
+    Log AI request.
+    """
+
+
+    log_ai_event(
+        "AI_REQUEST",
+        {
+            "model": model,
+            "prompt": prompt
+        }
+    )
+
+
+
+def log_ai_response(
+    response: dict
+):
+    """
+    Log AI response.
+    """
+
+
+    log_ai_event(
+        "AI_RESPONSE",
+        response
+    )
+
+
+
+def log_ai_error(
+    error: str
+):
+    """
+    Log AI error.
+    """
+
+
+    log_ai_event(
+        "AI_ERROR",
+        {
+            "error": error
+        }
+    )
+
+
+============================================================
+FILE: scanners_v75\ai\ai_manager.py
+SIZE: 3146 bytes
+============================================================
+
+"""
+============================================================
+MEMEHUNTER V9 AI MANAGER
+------------------------------------------------------------
+Main controller for AI Reviewer pipeline
+============================================================
+"""
+
+
+from .ai_config import (
+    AI_ENABLED,
+    AI_PROVIDER
+)
+
+
+from .ai_prompt import (
+    SYSTEM_PROMPT,
+    build_prompt
+)
+
+
+from .ai_parser import (
+    parse_ai_response
+)
+
+
+from .ai_models import (
+    AIReview
+)
+
+
+from .ai_logger import (
+    log_ai_request,
+    log_ai_response,
+    log_ai_error
+)
+
+
+from .providers.ollama_provider import (
+    OllamaProvider
+)
+
+
+
+class AIManager:
+    """
+    Main AI Controller
+    """
+
+
+    def __init__(self):
+
+        self.provider = None
+
+
+        if AI_PROVIDER == "ollama":
+
+            self.provider = OllamaProvider()
+
+
+
+    def review_signal(
+        self,
+        signal_data: dict
+    ) -> AIReview:
+        """
+        Review a MemeHunter signal.
+        """
+
+
+        # ---------------------------------
+        # AI Disabled
+        # ---------------------------------
+
+        if not AI_ENABLED:
+
+            return AIReview.failed(
+                "AI Disabled"
+            )
+
+
+        try:
+
+            # Build prompt
+
+            prompt = build_prompt(
+                signal_data
+            )
+
+
+            # Log request
+
+            log_ai_request(
+                prompt,
+                self.provider.model
+            )
+
+
+            # Call provider
+
+            result = self.provider.generate(
+                prompt,
+                SYSTEM_PROMPT
+            )
+
+
+            # Provider failed
+
+            if not result.get(
+                "success",
+                False
+            ):
+
+                log_ai_error(
+                    result.get(
+                        "error",
+                        "Unknown error"
+                    )
+                )
+
+
+                return AIReview.failed(
+                    result.get(
+                        "error",
+                        "AI Error"
+                    )
+                )
+
+
+
+            # Parse response
+
+            review = parse_ai_response(
+                result.get(
+                    "response",
+                    ""
+                )
+            )
+
+
+            # Metadata
+
+            review.provider = (
+                AI_PROVIDER
+            )
+
+            review.model = (
+                result.get(
+                    "model",
+                    ""
+                )
+            )
+
+            review.latency_ms = (
+                result.get(
+                    "latency_ms",
+                    0
+                )
+            )
+
+
+            # Log response
+
+            log_ai_response(
+                review.to_dict()
+            )
+
+
+            return review
+
+
+
+        except Exception as e:
+
+
+            log_ai_error(
+                str(e)
+            )
+
+
+            return AIReview.failed(
+                str(e)
+            )
+
+
+
+============================================================
+FILE: scanners_v75\ai\ai_models.py
+SIZE: 2843 bytes
+============================================================
+
+"""
+============================================================
+MEMEHUNTER V9 AI MODELS
+------------------------------------------------------------
+Standard data models for AI Reviewer
+============================================================
+"""
+
+from dataclasses import dataclass, field
+from typing import List, Optional
+from datetime import datetime
+
+
+@dataclass
+class AIReview:
+    """
+    Standard AI Review object.
+
+    Every AI Provider must return this object.
+    """
+
+    # -----------------------------------------
+    # Main Decision
+    # -----------------------------------------
+
+    approved: bool = False
+
+    confidence: int = 0
+
+    risk: str = "UNKNOWN"
+
+    summary: str = ""
+
+    # -----------------------------------------
+    # Analysis
+    # -----------------------------------------
+
+    pros: List[str] = field(default_factory=list)
+
+    cons: List[str] = field(default_factory=list)
+
+    warnings: List[str] = field(default_factory=list)
+
+    # -----------------------------------------
+    # Metadata
+    # -----------------------------------------
+
+    provider: str = ""
+
+    model: str = ""
+
+    latency_ms: int = 0
+
+    tokens: int = 0
+
+    prompt_version: str = "1.0"
+
+    timestamp: str = field(
+        default_factory=lambda: datetime.utcnow().isoformat()
+    )
+
+    # -----------------------------------------
+    # Status
+    # -----------------------------------------
+
+    success: bool = True
+
+    error: Optional[str] = None
+
+    raw_response: Optional[str] = None
+
+    # -----------------------------------------
+    # Helper Methods
+    # -----------------------------------------
+
+    def is_high_confidence(self) -> bool:
+        return self.confidence >= 80
+
+    def is_low_risk(self) -> bool:
+        return self.risk.upper() == "LOW"
+
+    def to_dict(self):
+        return {
+            "approved": self.approved,
+            "confidence": self.confidence,
+            "risk": self.risk,
+            "summary": self.summary,
+            "pros": self.pros,
+            "cons": self.cons,
+            "warnings": self.warnings,
+            "provider": self.provider,
+            "model": self.model,
+            "latency_ms": self.latency_ms,
+            "tokens": self.tokens,
+            "prompt_version": self.prompt_version,
+            "timestamp": self.timestamp,
+            "success": self.success,
+            "error": self.error,
+            "raw_response": self.raw_response,
+        }
+
+    @classmethod
+    def failed(cls, message: str):
+        """
+        Return failed review object.
+        """
+
+        return cls(
+            success=False,
+            approved=False,
+            confidence=0,
+            risk="UNKNOWN",
+            error=message,
+        )
+
+
+============================================================
+FILE: scanners_v75\ai\ai_parser.py
+SIZE: 1422 bytes
+============================================================
+
+"""
+============================================================
+MEMEHUNTER V9 AI PARSER
+------------------------------------------------------------
+Parse and validate AI JSON response
+============================================================
+"""
+
+import json
+import re
+
+from .ai_models import AIReview
+
+
+def extract_json(text: str) -> str:
+    """
+    Extract JSON object from model response.
+    """
+
+    if not text:
+        return ""
+
+    text = text.strip()
+
+    # Remove markdown blocks
+
+    text = text.replace("```json", "")
+    text = text.replace("```", "")
+    text = text.strip()
+
+    # Find first JSON object
+
+    match = re.search(r"\{.*\}", text, re.DOTALL)
+
+    if match:
+        return match.group(0)
+
+    return text
+
+
+def parse_ai_response(response: str) -> AIReview:
+    """
+    Parse Ollama response into AIReview object.
+    """
+
+    try:
+
+        json_text = extract_json(response)
+
+        data = json.loads(json_text)
+
+        return AIReview(
+            approved=data.get("approved", False),
+            confidence=int(data.get("confidence", 0)),
+            risk=data.get("risk", "UNKNOWN"),
+            summary=data.get("summary", ""),
+            pros=data.get("pros", []),
+            cons=data.get("cons", []),
+            raw_response=response,
+        )
+
+    except Exception as e:
+
+        return AIReview.failed(str(e))
+
+
+============================================================
+FILE: scanners_v75\ai\ai_prompt.py
+SIZE: 1673 bytes
+============================================================
+
+"""
+============================================================
+MEMEHUNTER V9 AI PROMPT
+------------------------------------------------------------
+Prompt Builder for Ollama AI Reviewer
+============================================================
+"""
+
+
+SYSTEM_PROMPT = """
+You are a Senior Cryptocurrency Futures Analyst.
+
+Your job is NOT to create trading signals.
+
+Your job is ONLY to REVIEW an already generated signal.
+
+You must NOT invent indicators.
+
+You must NOT change the Hunter Score.
+
+You must NOT change the Confidence.
+
+You must ONLY evaluate the quality of the signal.
+
+Return ONLY valid JSON.
+
+Never write explanations.
+
+Never write markdown.
+
+Never write code blocks.
+
+Never write additional text.
+
+The JSON schema MUST be:
+
+{
+    "approved": true,
+    "confidence": 90,
+    "risk": "LOW",
+    "summary": "short summary",
+    "pros": [
+        "...",
+        "..."
+    ],
+    "cons": [
+        "...",
+        "..."
+    ]
+}
+"""
+
+
+def build_prompt(signal_data: dict) -> str:
+    """
+    Build AI Prompt
+    """
+
+    prompt = f"""
+Review this trading signal.
+
+Signal Information
+
+Symbol:
+{signal_data.get("symbol")}
+
+Direction:
+{signal_data.get("direction")}
+
+Hunter Score:
+{signal_data.get("hunter_score")}
+
+Confidence:
+{signal_data.get("confidence")}
+
+Market Structure:
+{signal_data.get("market_structure")}
+
+Smart Money:
+{signal_data.get("smart_money")}
+
+Funding:
+{signal_data.get("funding")}
+
+Open Interest:
+{signal_data.get("open_interest")}
+
+Volume:
+{signal_data.get("volume")}
+
+Reason:
+{signal_data.get("reason")}
+
+Return ONLY JSON.
+"""
+
+    return prompt
+
+
+============================================================
+FILE: scanners_v75\ai\__init__.py
+SIZE: 0 bytes
+============================================================
+
+
+
+
+============================================================
+FILE: scanners_v75\ai\providers\ollama_provider.py
+SIZE: 2260 bytes
+============================================================
+
+"""
+============================================================
+MEMEHUNTER V9 OLLAMA PROVIDER
+------------------------------------------------------------
+Communication layer between MemeHunter AI and Ollama
+============================================================
+"""
+
+
+import time
+import requests
+
+
+from ..ai_config import (
+    OLLAMA_HOST,
+    AI_MODEL,
+    AI_TIMEOUT,
+    AI_MAX_RETRIES
+)
+
+
+class OllamaProvider:
+    """
+    Ollama Local Model Provider
+    """
+
+
+    def __init__(self):
+
+        self.host = OLLAMA_HOST
+        self.model = AI_MODEL
+        self.timeout = AI_TIMEOUT
+        self.max_retries = AI_MAX_RETRIES
+
+
+    def generate(self, prompt: str, system_prompt: str = "") -> dict:
+        """
+        Send prompt to Ollama and return response.
+        """
+
+        url = f"{self.host}/api/generate"
+
+
+        payload = {
+
+            "model": self.model,
+
+            "prompt": prompt,
+
+            "system": system_prompt,
+
+            "stream": False,
+
+            "format": "json",
+
+        }
+
+
+        last_error = None
+
+
+        for attempt in range(self.max_retries + 1):
+
+            try:
+
+                start = time.time()
+
+
+                response = requests.post(
+                    url,
+                    json=payload,
+                    timeout=self.timeout
+                )
+
+
+                response.raise_for_status()
+
+
+                data = response.json()
+
+
+                latency = int(
+                    (time.time() - start) * 1000
+                )
+
+
+                return {
+
+                    "success": True,
+
+                    "response": data.get(
+                        "response",
+                        ""
+                    ),
+
+                    "latency_ms": latency,
+
+                    "model": self.model,
+
+                    "error": None
+
+                }
+
+
+            except Exception as e:
+
+                last_error = str(e)
+
+                time.sleep(1)
+
+
+
+        return {
+
+            "success": False,
+
+            "response": "",
+
+            "latency_ms": 0,
+
+            "model": self.model,
+
+            "error": last_error
+
+        }
+
+
+============================================================
+FILE: scanners_v75\ai\providers\__init__.py
+SIZE: 0 bytes
+============================================================
+
+
+
+
+============================================================
+FILE: tests\smart_money_batch_test.py
+SIZE: 3276 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER V8.9
+# SMART MONEY BATCH TEST
+#
+# Validation on Futures Symbols
+# Does NOT affect main engine
+# ============================================================
+
+
+import sys
+import os
+
+
+ROOT = os.path.dirname(
+    os.path.dirname(
+        os.path.abspath(__file__)
+    )
+)
+
+sys.path.append(ROOT)
+
+
+
+from scanners_v75.smart_money_engine import analyze_smart_money
+
+
+from scanners_v75.smart_money_filter import (
+    analyze_smart_money_filter
+)
+
+
+
+SYMBOLS = [
+
+    "DOGEUSDT",
+    "PEPEUSDT",
+    "WIFUSDT",
+    "BONKUSDT",
+    "1000SHIBUSDT",
+    "1000FLOKIUSDT",
+    "ENAUSDT",
+    "TIAUSDT",
+    "ARBUSDT",
+    "OPUSDT"
+
+]
+
+
+
+def run_symbol(symbol):
+
+
+    print()
+    print("="*60)
+    print("TESTING:", symbol)
+    print("="*60)
+
+
+
+    try:
+
+
+        smart_money = analyze_smart_money(
+
+            symbol=symbol,
+
+            interval="5m",
+
+            limit=100
+
+        )
+
+
+
+        if "error" in smart_money:
+
+            print(
+                "ERROR:",
+                smart_money["error"]
+            )
+
+            return None
+
+
+
+        result = analyze_smart_money_filter(
+
+
+            smart_money.get(
+                "structure",
+                {}
+            ),
+
+
+            smart_money.get(
+                "sweep",
+                {}
+            ),
+
+
+            smart_money.get(
+                "order_block",
+                {}
+            ),
+
+
+            smart_money.get(
+                "fvg",
+                {}
+            )
+
+        )
+
+
+
+        print(
+            "SCORE:",
+            result["smart_money_score"]
+        )
+
+
+        print(
+            "DIRECTION:",
+            result["direction"]
+        )
+
+
+        print(
+            "QUALITY:",
+            result["quality"]
+        )
+
+
+        print(
+            "CONFLICT:",
+            result["conflict"]
+        )
+
+
+        print(
+            "SIGNALS:"
+        )
+
+
+        for s in result["signals"]:
+
+            print(
+                "-",
+                s
+            )
+
+
+
+        return result
+
+
+
+    except Exception as e:
+
+
+        print(
+            "FAILED:",
+            e
+        )
+
+
+        return None
+
+
+
+
+
+def main():
+
+
+    stats = {
+
+
+        "HIGH":0,
+
+        "MEDIUM":0,
+
+        "LOW":0,
+
+        "CONFLICT":0
+
+    }
+
+
+
+    print()
+    print("="*60)
+    print("SMART MONEY BATCH TEST")
+    print("="*60)
+
+
+
+    for symbol in SYMBOLS:
+
+
+        result = run_symbol(symbol)
+
+
+
+        if not result:
+
+            continue
+
+
+
+        stats[
+            result["quality"]
+        ] += 1
+
+
+
+        if result["conflict"]:
+
+            stats["CONFLICT"] += 1
+
+
+
+    print()
+
+    print("="*60)
+
+    print("SUMMARY")
+
+    print("="*60)
+
+
+    print(
+        "HIGH:",
+        stats["HIGH"]
+    )
+
+
+    print(
+        "MEDIUM:",
+        stats["MEDIUM"]
+    )
+
+
+    print(
+        "LOW:",
+        stats["LOW"]
+    )
+
+
+    print(
+        "CONFLICT:",
+        stats["CONFLICT"]
+    )
+
+
+    print("="*60)
+
+
+
+
+if __name__ == "__main__":
+
+    main()
+
+
+============================================================
+FILE: tests\smart_money_integration_test.py
+SIZE: 4873 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER V8.9
+# SMART MONEY INTEGRATION TEST V2
+#
+# FILE:
+# tests/smart_money_integration_test.py
+#
+# PURPOSE:
+# Validate Smart Money Engine + Adapter + Filter
+#
+# SAFE PATCH
+# FIX:
+# - Binance symbol corruption bug
+# - Wrong dict passed as symbol
+#
+# NO ARCHITECTURE CHANGE
+# ============================================================
+
+
+import sys
+import os
+
+
+sys.path.append(
+    os.path.dirname(
+        os.path.dirname(
+            os.path.abspath(__file__)
+        )
+    )
+)
+
+
+from api.binance_client import get_klines
+
+
+from scanners_v75.smart_money_engine import (
+    analyze_smart_money
+)
+
+
+from scanners_v75.smart_money_adapter import (
+    smart_money_to_vote
+)
+
+
+from scanners_v75.smart_money_filter import (
+    evaluate_structure
+)
+
+
+
+# ============================================================
+# TEST SYMBOLS
+# ============================================================
+
+
+SYMBOLS = [
+
+    "BTCUSDT",
+    "ETHUSDT",
+    "DOGEUSDT"
+
+]
+
+
+INTERVAL = "5m"
+
+
+
+# ============================================================
+# MAIN TEST
+# ============================================================
+
+
+def run_test(symbol):
+
+
+    print("\n")
+    print("=" * 60)
+    print(
+        f"TESTING: {symbol}"
+    )
+    print("=" * 60)
+
+
+
+    # --------------------------------------------------------
+    # SAFE BINANCE REQUEST
+    # --------------------------------------------------------
+
+    try:
+
+        klines = get_klines(
+
+            symbol=symbol,
+
+            interval=INTERVAL,
+
+            limit=100
+
+        )
+
+
+    except Exception as e:
+
+
+        print(
+            "BINANCE ERROR:",
+            e
+        )
+
+
+        return
+
+
+
+    if not klines:
+
+
+        print(
+            "NO KLINES DATA"
+        )
+
+        return
+
+
+
+    # --------------------------------------------------------
+    # SMART MONEY ANALYSIS
+    # --------------------------------------------------------
+
+
+    try:
+
+
+        smart_money = analyze_smart_money(
+
+            klines
+
+        )
+
+
+    except Exception as e:
+
+
+        print(
+            "SMART MONEY ERROR:",
+            e
+        )
+
+        return
+
+
+
+    if not isinstance(
+        smart_money,
+        dict
+    ):
+
+
+        print(
+            "INVALID SMART MONEY RESULT"
+        )
+
+        return
+
+
+
+    # Add metadata safely
+
+    smart_money["symbol"] = symbol
+
+    smart_money["interval"] = INTERVAL
+
+
+
+    # --------------------------------------------------------
+    # FILTER
+    # --------------------------------------------------------
+
+
+    try:
+
+
+        filter_result = evaluate_structure(
+
+            smart_money
+
+        )
+
+
+    except Exception as e:
+
+
+        print(
+            "FILTER ERROR:",
+            e
+        )
+
+
+        filter_result = {}
+
+
+
+    # --------------------------------------------------------
+    # ADAPTER
+    # --------------------------------------------------------
+
+
+    try:
+
+
+        vote = smart_money_to_vote(
+
+            smart_money,
+
+            filter_result
+
+        )
+
+
+    except Exception as e:
+
+
+        print(
+            "ADAPTER ERROR:",
+            e
+        )
+
+
+        vote = {}
+
+
+
+    # --------------------------------------------------------
+    # OUTPUT
+    # --------------------------------------------------------
+
+
+    print("\n")
+    print(
+        "SMART MONEY VOTE"
+    )
+
+    print(
+        "=" * 60
+    )
+
+
+    if vote:
+
+
+        print(
+            "MODULE:",
+            vote.get(
+                "module"
+            )
+        )
+
+
+        print(
+            "DIRECTION:",
+            vote.get(
+                "direction"
+            )
+        )
+
+
+        print(
+            "CONFIDENCE:",
+            vote.get(
+                "confidence"
+            )
+        )
+
+
+        print(
+            "STRENGTH:",
+            vote.get(
+                "strength"
+            )
+        )
+
+
+        print(
+            "REASONS:"
+        )
+
+
+        for r in vote.get(
+            "reasons",
+            []
+        ):
+
+            print(
+                "-",
+                r
+            )
+
+
+    else:
+
+
+        print(
+            "NO VOTE"
+        )
+
+
+
+    print("\n")
+    print(
+        "SMART MONEY FILTER RESULT"
+    )
+
+    print(
+        "=" * 60
+    )
+
+
+    print(
+        filter_result
+    )
+
+
+
+# ============================================================
+# RUN
+# ============================================================
+
+
+if __name__ == "__main__":
+
+
+    for symbol in SYMBOLS:
+
+
+        run_test(
+            symbol
+        )
+
+
+============================================================
+FILE: tests\smart_money_pipeline_test.py
+SIZE: 2390 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER V8.9
+# SMART MONEY PIPELINE TEST
+#
+# Full Flow Test:
+#
+# Market Structure
+#        +
+# Derivatives
+#        +
+# Smart Money
+#        |
+# Decision Engine
+#        |
+# Final Signal
+#
+# ============================================================
+
+
+import sys
+import os
+
+
+ROOT = os.path.dirname(
+    os.path.dirname(
+        os.path.abspath(__file__)
+    )
+)
+
+sys.path.append(ROOT)
+
+
+
+from v75_pipeline import run_v75_pipeline
+
+
+
+def print_result(result):
+
+
+    print()
+
+    print("=" * 60)
+
+    print("FINAL PIPELINE RESULT")
+
+    print("=" * 60)
+
+
+
+    decision = result.get(
+        "decision",
+        {}
+    )
+
+
+    hunter = result.get(
+        "hunter",
+        {}
+    )
+
+
+
+    print(
+        "DIRECTION:",
+        decision.get(
+            "direction",
+            "NONE"
+        )
+    )
+
+
+    print(
+        "CONFIDENCE:",
+        decision.get(
+            "confidence",
+            0
+        )
+    )
+
+
+    print(
+        "SIGNAL LEVEL:",
+        decision.get(
+            "signal_level",
+            "NONE"
+        )
+    )
+
+
+    print()
+
+
+    print(
+        "HUNTER SCORE:",
+        hunter.get(
+            "total_score",
+            0
+        )
+    )
+
+
+    print()
+
+
+    print(
+        "VOTES:"
+    )
+
+
+    for vote in result.get(
+        "votes",
+        []
+    ):
+
+        print(
+            "-",
+            vote
+        )
+
+
+    print("=" * 60)
+
+
+
+
+def run_test(symbol):
+
+
+    print()
+
+    print("=" * 60)
+
+    print(
+        "TESTING:",
+        symbol
+    )
+
+    print("=" * 60)
+
+
+
+    result = run_v75_pipeline(
+
+
+        symbol=symbol,
+
+
+        price=1,
+
+
+        atr=0.01,
+
+
+        change_24h=2,
+
+
+        change_15m=0.5,
+
+
+        change_5m=0.3,
+
+
+        change_1m=0.1,
+
+
+        oi_change=3,
+
+
+        oi_momentum=2,
+
+
+        volume_ratio=1.5,
+
+
+        acceleration=1,
+
+
+        funding=0.01
+
+
+    )
+
+
+    print_result(
+        result
+    )
+
+
+
+
+
+if __name__ == "__main__":
+
+
+    symbols = [
+
+        "BTCUSDT",
+
+        "ETHUSDT",
+
+        "DOGEUSDT",
+
+        "1000SHIBUSDT",
+
+        "ARBUSDT"
+
+    ]
+
+
+    for symbol in symbols:
+
+        run_test(
+            symbol
+        )
+
+
+============================================================
+FILE: tests\smart_money_test.py
+SIZE: 2459 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER V9
+# SMART MONEY ENGINE TEST
+#
+# Standalone Test
+# ============================================================
+
+import os
+import sys
+
+
+BASE_DIR = os.path.dirname(
+    os.path.dirname(
+        os.path.abspath(__file__)
+    )
+)
+
+sys.path.append(BASE_DIR)
+
+
+
+from scanners_v75.smart_money_engine import (
+    analyze_smart_money
+)
+
+
+from api.binance_client import get
+
+
+
+
+def get_test_klines(
+        symbol,
+        interval="5m",
+        limit=100
+):
+
+    try:
+
+        data = get(
+
+            "/fapi/v1/klines",
+
+            params={
+
+                "symbol": symbol,
+
+                "interval": interval,
+
+                "limit": limit
+
+            },
+
+            timeout=10
+
+        )
+
+
+        return data
+
+
+
+    except Exception as e:
+
+
+        print(
+            "KLINE ERROR:",
+            e
+        )
+
+        return []
+
+
+
+
+
+
+def print_section(title, data):
+
+    print()
+
+    print("-"*40)
+
+    print(title)
+
+    print("-"*40)
+
+    print(data)
+
+
+
+
+
+
+def run_test(symbol):
+
+
+    print()
+
+    print("="*60)
+
+    print(
+        "TESTING:",
+        symbol
+    )
+
+    print("="*60)
+
+
+
+    klines = get_test_klines(
+
+        symbol
+
+    )
+
+
+    if not klines:
+
+        print(
+            "NO DATA"
+        )
+
+        return
+
+
+
+    result = analyze_smart_money(
+
+        symbol=symbol,
+
+        interval="5m",
+
+        limit=100,
+
+        klines=klines
+
+    )
+
+
+
+    if "error" in result:
+
+        print(
+            result
+        )
+
+        return
+
+
+
+    print_section(
+
+        "STRUCTURE",
+
+        result.get(
+            "structure"
+        )
+
+    )
+
+
+    print_section(
+
+        "LIQUIDITY",
+
+        result.get(
+            "liquidity"
+        )
+
+    )
+
+
+    print_section(
+
+        "SWEEP",
+
+        result.get(
+            "sweep"
+        )
+
+    )
+
+
+    print_section(
+
+        "ORDER BLOCK",
+
+        result.get(
+            "order_block"
+        )
+
+    )
+
+
+    print_section(
+
+        "FVG",
+
+        result.get(
+            "fvg"
+        )
+
+    )
+
+
+
+
+if __name__ == "__main__":
+
+
+    symbols = [
+
+        "BTCUSDT",
+
+        "ETHUSDT",
+
+        "DOGEUSDT",
+
+        "PEPEUSDT"
+
+    ]
+
+
+    for symbol in symbols:
+
+        run_test(symbol)
+
+
+============================================================
+FILE: tests\smart_money_vote_test.py
+SIZE: 748 bytes
+============================================================
+
+import os
+import sys
+import pprint
+
+ROOT = os.path.dirname(
+    os.path.dirname(
+        os.path.abspath(__file__)
+    )
+)
+
+sys.path.append(ROOT)
+
+from scanners_v75.smart_money_engine import analyze_smart_money
+from scanners_v75.smart_money_adapter import smart_money_to_vote
+
+
+symbols = [
+
+    "BTCUSDT",
+    "ETHUSDT",
+    "DOGEUSDT",
+    "1000SHIBUSDT",
+    "ARBUSDT"
+
+]
+
+
+for symbol in symbols:
+
+    print()
+    print("=" * 60)
+    print(symbol)
+    print("=" * 60)
+
+    sm = analyze_smart_money(
+
+        symbol=symbol,
+        interval="5m",
+        limit=100
+
+    )
+
+    if sm.get("error"):
+
+        print(sm["error"])
+        continue
+
+    vote = smart_money_to_vote(sm)
+
+    pprint.pp(vote)
+
+
+============================================================
+FILE: tests\test_ai_adapter.py
+SIZE: 656 bytes
+============================================================
+
+import sys
+import os
+
+
+ROOT_DIR = os.path.dirname(
+    os.path.dirname(
+        os.path.abspath(__file__)
+    )
+)
+
+sys.path.insert(0, ROOT_DIR)
+
+
+from scanners_v75.ai_signal_adapter import build_ai_signal
+
+
+
+result = build_ai_signal(
+
+    "DOGEUSDT",
+
+    {
+        "total_score":87,
+        "market_score":60,
+        "derivatives_score":27
+    },
+
+    {
+        "direction":"LONG",
+        "confidence":82,
+        "signal_level":"STRONG"
+    },
+
+    {
+        "direction":"LONG",
+        "confidence":85,
+        "reasons":[
+            "BOS",
+            "Liquidity Sweep"
+        ]
+    }
+
+)
+
+
+print(result)
+
+
+============================================================
+FILE: tests\test_ai_logger.py
+SIZE: 494 bytes
+============================================================
+
+import sys
+import os
+
+
+ROOT_DIR = os.path.dirname(
+    os.path.dirname(
+        os.path.abspath(__file__)
+    )
+)
+
+sys.path.insert(
+    0,
+    ROOT_DIR
+)
+
+
+from scanners_v75.ai.ai_logger import (
+    log_ai_request,
+    log_ai_response,
+    log_ai_error
+)
+
+
+log_ai_request(
+    "TEST PROMPT",
+    "qwen3:8b"
+)
+
+
+log_ai_response(
+    {
+        "success": True,
+        "test": True
+    }
+)
+
+
+log_ai_error(
+    "TEST ERROR"
+)
+
+
+print("AI LOGGER TEST OK")
+
+
+============================================================
+FILE: tests\test_ai_manager.py
+SIZE: 794 bytes
+============================================================
+
+import sys
+import os
+
+
+ROOT_DIR = os.path.dirname(
+    os.path.dirname(
+        os.path.abspath(__file__)
+    )
+)
+
+sys.path.insert(
+    0,
+    ROOT_DIR
+)
+
+
+from scanners_v75.ai.ai_manager import AIManager
+
+
+
+manager = AIManager()
+
+
+
+signal = {
+
+    "symbol": "DOGEUSDT",
+
+    "direction": "LONG",
+
+    "hunter_score": 87,
+
+    "confidence": 82,
+
+    "market_structure": "Bullish",
+
+    "smart_money": "BOS + Liquidity Sweep confirmed",
+
+    "funding": "Positive",
+
+    "open_interest": "Increasing",
+
+    "volume": "High",
+
+    "reason": "Strong Smart Money setup"
+
+}
+
+
+
+result = manager.review_signal(
+    signal
+)
+
+
+print("\n========== AI REVIEW ==========")
+
+print(
+    result.to_dict()
+)
+
+print("===============================")
+
+
+============================================================
+FILE: tests\test_ollama_ai.py
+SIZE: 553 bytes
+============================================================
+
+import sys
+import os
+
+
+# Add project root to Python path
+
+ROOT_DIR = os.path.dirname(
+    os.path.dirname(
+        os.path.abspath(__file__)
+    )
+)
+
+sys.path.insert(0, ROOT_DIR)
+
+
+from scanners_v75.ai.providers.ollama_provider import OllamaProvider
+
+
+
+provider = OllamaProvider()
+
+
+result = provider.generate(
+    """
+Return JSON:
+
+{
+"approved":true,
+"confidence":90,
+"risk":"LOW",
+"summary":"test"
+}
+"""
+)
+
+
+print("\n========== OLLAMA TEST ==========")
+
+print(result)
+
+print("=================================")
+
+
+============================================================
+FILE: tests\test_v75_ai_pipeline.py
+SIZE: 904 bytes
+============================================================
+
+import sys
+import os
+
+
+ROOT_DIR = os.path.dirname(
+    os.path.dirname(
+        os.path.abspath(__file__)
+    )
+)
+
+sys.path.insert(
+    0,
+    ROOT_DIR
+)
+
+
+from v75_pipeline import run_v75_pipeline
+
+
+
+result = run_v75_pipeline(
+
+    symbol="DOGEUSDT",
+
+    price=0.15,
+
+    atr=0.002,
+
+    change_24h=5,
+
+    change_15m=2,
+
+    change_5m=1,
+
+    change_1m=0.5,
+
+    oi_change=3,
+
+    oi_momentum=2,
+
+    volume_ratio=2,
+
+    acceleration=1,
+
+    funding=0.01
+
+)
+
+
+
+print("\n========== PIPELINE RESULT ==========")
+
+
+print(
+    "SYMBOL:",
+    result.get("symbol")
+)
+
+
+print(
+    "\nDECISION:"
+)
+
+print(
+    result.get("decision")
+)
+
+
+print(
+    "\nHUNTER:"
+)
+
+print(
+    result.get("hunter")
+)
+
+
+print(
+    "\nAI REVIEW:"
+)
+
+print(
+    result.get("ai_review")
+)
+
+
+print(
+    "\n===================================="
+)
+
+
+============================================================
+FILE: tests\test_v75_pipeline.py
+SIZE: 1907 bytes
+============================================================
+
+# ============================================================
+# MemeHunter V7.5
+# Engine Integration Test
+# ============================================================
+
+import sys
+import os
+
+
+# Add project root
+ROOT = os.path.dirname(
+    os.path.dirname(
+        os.path.abspath(__file__)
+    )
+)
+
+sys.path.insert(
+    0,
+    ROOT
+)
+
+
+
+from scanners_v75.market_structure_engine import (
+    calculate_market_structure
+)
+
+
+from scanners_v75.derivatives_engine import (
+    calculate_derivatives_score
+)
+
+
+from scanners_v75.hunter_score import (
+    calculate_hunter_score
+)
+
+
+
+SYMBOL = "ERAUSDT"
+
+
+
+def run():
+
+    print("\n")
+    print("="*60)
+    print("MEMEHUNTER V7.5 ENGINE TEST")
+    print("="*60)
+
+
+
+    momentum = {
+
+
+        "24h": 51.6,
+
+        "15m": -0.95,
+
+        "5m": -0.17,
+
+        "1m": -0.05
+
+    }
+
+
+
+    data = {
+
+        "symbol": SYMBOL,
+
+        "oi": 69000000,
+
+        "funding": -0.0097,
+
+        "volume": {
+
+            "volume_ratio":0.43
+
+        },
+
+        "momentum": momentum
+
+    }
+
+
+
+    print("\nSTEP 1 - MARKET STRUCTURE")
+
+
+    structure = calculate_market_structure(
+
+        momentum["24h"],
+
+        momentum["15m"],
+
+        momentum["5m"],
+
+        momentum["1m"]
+
+    )
+
+
+    print(structure)
+
+
+
+    print("\nSTEP 2 - DERIVATIVES")
+
+
+    derivatives = calculate_derivatives_score(
+
+        data["oi"],
+
+        data["oi"],
+
+        0,
+
+        data["volume"]["volume_ratio"],
+
+        data["funding"]
+
+    )
+
+
+    print(derivatives)
+
+
+
+    print("\nSTEP 3 - HUNTER SCORE")
+
+
+    result = calculate_hunter_score(
+
+        structure,
+
+        derivatives
+
+    )
+
+
+    print(result)
+
+
+
+    print("\n")
+    print("="*60)
+    print("TEST COMPLETED")
+    print("="*60)
+
+
+
+if __name__ == "__main__":
+
+    run()
+
+
+============================================================
+FILE: tests\top100_smart_money_test.py
+SIZE: 4516 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER V8.9
+# SMART MONEY TOP 100 TEST
+#
+# Real Top Movers Source
+#
+# Flow:
+#
+# Binance Futures Top Movers
+#          |
+#          |
+#     100 Symbols
+#          |
+#          |
+# Smart Money Engine
+#          |
+#          |
+# Smart Money Adapter
+#
+# ============================================================
+
+
+import sys
+import os
+
+
+ROOT = os.path.dirname(
+    os.path.dirname(
+        os.path.abspath(__file__)
+    )
+)
+
+sys.path.append(ROOT)
+
+
+
+from api.top_movers import (
+    get_candidates
+)
+
+
+from scanners_v75.smart_money_engine import (
+    analyze_smart_money
+)
+
+
+from scanners_v75.smart_money_adapter import (
+    get_smart_money_vote
+)
+
+
+
+
+
+def print_result(
+    symbol,
+    vote
+):
+
+    print()
+
+    print("="*60)
+
+    print(
+        symbol
+    )
+
+    print("="*60)
+
+
+    print(
+        "DIRECTION:",
+        vote.get(
+            "direction"
+        )
+    )
+
+
+    print(
+        "CONFIDENCE:",
+        vote.get(
+            "confidence"
+        )
+    )
+
+
+    print(
+        "CONFLICT:",
+        vote.get(
+            "conflict"
+        )
+    )
+
+
+    print(
+        "REASONS:"
+    )
+
+
+    for r in vote.get(
+        "reasons",
+        []
+    ):
+
+        print(
+            "-",
+            r
+        )
+
+
+
+
+
+def run_test():
+
+
+    print()
+
+    print("="*60)
+
+    print(
+        "SMART MONEY TOP MOVERS TEST"
+    )
+
+    print("="*60)
+
+
+
+    candidates = get_candidates()
+
+
+
+    if not candidates:
+
+        print(
+            "NO CANDIDATES"
+        )
+
+        return
+
+
+
+    symbols = []
+
+
+    for item in candidates:
+
+
+        if isinstance(
+            item,
+            dict
+        ):
+
+            symbol = item.get(
+                "symbol"
+            )
+
+        else:
+
+            symbol = item
+
+
+
+        if symbol:
+
+            symbols.append(
+                symbol
+            )
+
+
+
+    # Ø­Ø°Ù ØªÚ©Ø±Ø§Ø±ÛŒâ€ŒÙ‡Ø§
+
+    symbols = list(
+        dict.fromkeys(
+            symbols
+        )
+    )
+
+
+
+    print()
+
+    print(
+        "TOTAL SYMBOLS:",
+        len(symbols)
+    )
+
+
+
+    stats = {
+
+        "LONG":0,
+
+        "SHORT":0,
+
+        "NEUTRAL":0,
+
+        "HIGH":0,
+
+        "MEDIUM":0,
+
+        "LOW":0,
+
+        "CONFLICT":0
+
+    }
+    for symbol in symbols:
+
+
+        try:
+
+
+            smart_money = analyze_smart_money(
+
+                symbol=symbol,
+
+                interval="5m",
+
+                limit=100
+
+            )
+
+
+
+            if not smart_money:
+
+
+                continue
+
+
+
+
+            vote = get_smart_money_vote(
+
+                smart_money
+
+            )
+
+
+
+            print_result(
+
+                symbol,
+
+                vote
+
+            )
+
+
+
+            direction = vote.get(
+
+                "direction",
+
+                "NEUTRAL"
+
+            )
+
+
+            confidence = vote.get(
+
+                "confidence",
+
+                0
+
+            )
+
+
+            conflict = vote.get(
+
+                "conflict",
+
+                False
+
+            )
+
+
+
+            stats[direction] += 1
+
+
+
+            if conflict:
+
+                stats["CONFLICT"] += 1
+
+
+
+
+            if confidence >= 70:
+
+                stats["HIGH"] += 1
+
+
+            elif confidence >= 40:
+
+                stats["MEDIUM"] += 1
+
+
+            else:
+
+                stats["LOW"] += 1
+
+
+
+
+        except Exception as e:
+
+
+            print()
+
+            print(
+
+                "ERROR:",
+
+                symbol,
+
+                e
+
+            )
+
+
+
+
+
+    print()
+
+    print("="*60)
+
+    print(
+
+        "SUMMARY"
+
+    )
+
+    print("="*60)
+
+
+
+    print(
+
+        "LONG:",
+
+        stats["LONG"]
+
+    )
+
+
+    print(
+
+        "SHORT:",
+
+        stats["SHORT"]
+
+    )
+
+
+    print(
+
+        "NEUTRAL:",
+
+        stats["NEUTRAL"]
+
+    )
+
+
+
+    print()
+
+
+
+    print(
+
+        "HIGH:",
+
+        stats["HIGH"]
+
+    )
+
+
+    print(
+
+        "MEDIUM:",
+
+        stats["MEDIUM"]
+
+    )
+
+
+    print(
+
+        "LOW:",
+
+        stats["LOW"]
+
+    )
+
+
+    print()
+
+
+
+    print(
+
+        "CONFLICT:",
+
+        stats["CONFLICT"]
+
+    )
+
+
+
+    print("="*60)
+
+
+
+
+
+
+if __name__ == "__main__":
+
+
+    run_test()
+
+
+============================================================
+FILE: project_tree.txt
+SIZE: 12340 bytes
+============================================================
+Folder PATH listing
+Volume serial number is 0000008D B066:1039
+C:.
+|   .gitignore
+|   ai_score.py
+|   btc_filter.py
+|   config.py
+|   context.py
+|   debug_pipeline_v7.py
+|   debug_signal.py
+|   debug_v7.py
+|   exhaustion.py
+|   exhaustion.py V2
+|   filter.py
+|   history.csv
+|   history.py
+|   indicators.py
+|   liquidation.py
+|   live_scanner_v7.py
+|   logger.py
+|   loop.py
+|   main copylastet.py
+|   main.py
+|   main_backup_v5.py
+|   main_before_v64.py
+|   main_v6_backup.py
+|   main_v75.py
+|   main_working_backup.py
+|   MemeHunterAI.spec
+|   memehunter_signals.xlsx
+|   MemeHunter_V7.5.spec
+|   meme_engine.py
+|   momentum.py
+|   oi_history.json
+|   probability.py
+|   probability_backup.py
+|   project_tree.txt
+|   scanner.py
+|   scanner_engine.py
+|   signals.py
+|   signal_sender.py
+|   telegram_bot.py
+|   test_output.txt
+|   test_v75_output.txt
+|   utils.py
+|   v75_pipeline.py
+|   whale.py
+|   
++---api
+|   |   binance.py
+|   |   binance_client.py
+|   |   cache.py
+|   |   derivatives.py
+|   |   derivatives_history.py
+|   |   excel_logger.py
+|   |   funding.py
+|   |   futures_scanner.py
+|   |   klines.py
+|   |   market.py
+|   |   momentum.py
+|   |   oi_history.py
+|   |   open_interest.py
+|   |   top_movers.py
+|   |   v75_data.py
+|   |   volume.py
+|   |   volume_spike.py
+|   |   __init__.py
+|   |   
+|   \---__pycache__
+|           binance.cpython-312.pyc
+|           binance_client.cpython-312.pyc
+|           cache.cpython-312.pyc
+|           derivatives.cpython-312.pyc
+|           excel_logger.cpython-312.pyc
+|           funding.cpython-312.pyc
+|           futures_scanner.cpython-312.pyc
+|           klines.cpython-312.pyc
+|           market.cpython-312.pyc
+|           momentum.cpython-312.pyc
+|           oi_history.cpython-312.pyc
+|           open_interest.cpython-312.pyc
+|           top_movers.cpython-312.pyc
+|           v75_data.cpython-312.pyc
+|           volume.cpython-312.pyc
+|           volume_spike.cpython-312.pyc
+|           __init__.cpython-312.pyc
+|           
++---build
+|   +---MemeHunterAI
+|   |   |   Analysis-00.toc
+|   |   |   base_library.zip
+|   |   |   EXE-00.toc
+|   |   |   MemeHunterAI.pkg
+|   |   |   PKG-00.toc
+|   |   |   PYZ-00.pyz
+|   |   |   PYZ-00.toc
+|   |   |   warn-MemeHunterAI.txt
+|   |   |   xref-MemeHunterAI.html
+|   |   |   
+|   |   \---localpycs
+|   |           pyimod01_archive.pyc
+|   |           pyimod02_importers.pyc
+|   |           pyimod03_ctypes.pyc
+|   |           pyimod04_pywin32.pyc
+|   |           struct.pyc
+|   |           
+|   \---MemeHunter_V7.5
+|       |   Analysis-00.toc
+|       |   base_library.zip
+|       |   EXE-00.toc
+|       |   MemeHunter_V7.5.pkg
+|       |   PKG-00.toc
+|       |   PYZ-00.pyz
+|       |   PYZ-00.toc
+|       |   warn-MemeHunter_V7.5.txt
+|       |   xref-MemeHunter_V7.5.html
+|       |   
+|       \---localpycs
+|               pyimod01_archive.pyc
+|               pyimod02_importers.pyc
+|               pyimod03_ctypes.pyc
+|               pyimod04_pywin32.pyc
+|               struct.pyc
+|               
++---core
+|       scheduler.py
+|       
++---data
+|       oi_history.json
+|       signals.json
+|       signals.xlsx
+|       
++---dist
+|       MemeHunter_V7.5.exe
+|       
++---logs
+|       memehunter.log
+|       memehunter_2026-07-21.log
+|       
++---old_v6_backup
+|       confirmation.py
+|       direction.py
+|       risk.py
+|       strategy.py
+|       
++---scanners_v7
+|   |   confidence_filter.py
+|   |   derivatives_engine.py
+|   |   entry_engine.py
+|   |   final_engine.py
+|   |   final_score_engine.py
+|   |   hunter_score.py
+|   |   liquidity_engine.py
+|   |   momentum_engine.py
+|   |   parallel_scanner.py
+|   |   reversal_engine.py
+|   |   risk_engine.py
+|   |   risk_manager.py
+|   |   signal_formatter.py
+|   |   signal_memory.py
+|   |   signal_pipeline.py
+|   |   technical_engine.py
+|   |   v7_runner.py
+|   |   
+|   \---__pycache__
+|           confidence_filter.cpython-312.pyc
+|           derivatives_engine.cpython-312.pyc
+|           entry_engine.cpython-312.pyc
+|           final_engine.cpython-312.pyc
+|           hunter_score.cpython-312.pyc
+|           liquidity_engine.cpython-312.pyc
+|           momentum_engine.cpython-312.pyc
+|           parallel_scanner.cpython-312.pyc
+|           reversal_engine.cpython-312.pyc
+|           risk_engine.cpython-312.pyc
+|           risk_manager.cpython-312.pyc
+|           signal_pipeline.cpython-312.pyc
+|           
++---scanners_v75
+|   |   debug_engine.py
+|   |   debug_score.py
+|   |   derivatives_engine.py
+|   |   hunter_score.py
+|   |   market_structure_engine.py
+|   |   risk_manager.py
+|   |   signal_level.py
+|   |   trade_formatter.py
+|   |   __init__.py
+|   |   
+|   \---__pycache__
+|           debug_engine.cpython-312.pyc
+|           derivatives_engine.cpython-312.pyc
+|           hunter_score.cpython-312.pyc
+|           market_structure_engine.cpython-312.pyc
+|           risk_manager.cpython-312.pyc
+|           signal_level.cpython-312.pyc
+|           trade_formatter.cpython-312.pyc
+|           __init__.cpython-312.pyc
+|           
++---tests
+|       test_v75_pipeline.py
+|       
+\---__pycache__
+        ai_score.cpython-312.pyc
+        btc_filter.cpython-312.pyc
+        config.cpython-312.pyc
+        confirmation.cpython-312.pyc
+        context.cpython-312.pyc
+        direction.cpython-312.pyc
+        exhaustion.cpython-312.pyc
+        filter.cpython-312.pyc
+        history.cpython-312.pyc
+        indicators.cpython-312.pyc
+        liquidation.cpython-312.pyc
+        live_scanner_v7.cpython-312.pyc
+        logger.cpython-312.pyc
+        main.cpython-312.pyc
+        main_v6.cpython-312.pyc
+        meme_engine.cpython-312.pyc
+        momentum.cpython-312.pyc
+        probability.cpython-312.pyc
+        risk.cpython-312.pyc
+        scanner.cpython-312.pyc
+        signal_sender.cpython-312.pyc
+        strategy.cpython-312.pyc
+        telegram_bot.cpython-312.pyc
+        v75_pipeline.cpython-312.pyc
+        whale.cpython-312.pyc
+        
+
+============================================================
+FILE: project_tree_current.txt
+SIZE: 16398 bytes
+============================================================
+Folder PATH listing
+Volume serial number is 0000006B B066:1039
+C:.
+|   .gitignore
+|   ai_score.py
+|   btc_filter.py
+|   config.py
+|   context.py
+|   debug_pipeline_v7.py
+|   debug_signal.py
+|   debug_v7.py
+|   exhaustion.py
+|   exhaustion.py V2
+|   filter.py
+|   history.csv
+|   history.py
+|   indicators.py
+|   liquidation.py
+|   live_scanner_v7.py
+|   logger.py
+|   loop.py
+|   main copylastet.py
+|   main.py
+|   main_backup_v5.py
+|   main_before_v64.py
+|   main_v6_backup.py
+|   main_v75 final backupp.py
+|   main_v75 lastet backup.py
+|   main_v75.py
+|   main_working_backup.py
+|   MemeHunterV8.9_AI.spec
+|   memehunter_signals.xlsx
+|   meme_engine.py
+|   momentum.py
+|   oi_history.json
+|   probability.py
+|   probability_backup.py
+|   PROJECT_SNAPSHOT.txt
+|   PROJECT_SNAPSHOT_PART_01.txt
+|   PROJECT_SNAPSHOT_PART_02.txt
+|   project_tree.txt
+|   project_tree_current.txt
+|   scanner.py
+|   scanner_engine.py
+|   signals.py
+|   signal_sender.py
+|   telegram_bot.py
+|   test_excel_logger.py
+|   test_output.txt
+|   test_v75_output.txt
+|   tree.txt
+|   utils.py
+|   v75_pipeline.py
+|   whale.py
+|   
++---api
+|   |   binance.py
+|   |   binance_client.py
+|   |   cache.py
+|   |   derivatives.py
+|   |   derivatives_history.py
+|   |   excel_logger.py
+|   |   funding.py
+|   |   futures_scanner.py
+|   |   klines.py
+|   |   market.py
+|   |   momentum.py
+|   |   oi_history.py
+|   |   open_interest.py
+|   |   top_movers.py
+|   |   v75_data.py
+|   |   volume.py
+|   |   volume_spike.py
+|   |   __init__.py
+|   |   
+|   \---__pycache__
+|           binance.cpython-312.pyc
+|           binance_client.cpython-312.pyc
+|           cache.cpython-312.pyc
+|           derivatives.cpython-312.pyc
+|           excel_logger.cpython-312.pyc
+|           funding.cpython-312.pyc
+|           futures_scanner.cpython-312.pyc
+|           klines.cpython-312.pyc
+|           market.cpython-312.pyc
+|           momentum.cpython-312.pyc
+|           oi_history.cpython-312.pyc
+|           open_interest.cpython-312.pyc
+|           top_movers.cpython-312.pyc
+|           v75_data.cpython-312.pyc
+|           volume.cpython-312.pyc
+|           volume_spike.cpython-312.pyc
+|           __init__.cpython-312.pyc
+|           
++---build
+|   \---MemeHunterV8.9_AI
+|       |   Analysis-00.toc
+|       |   base_library.zip
+|       |   EXE-00.toc
+|       |   MemeHunterV8.9_AI.pkg
+|       |   PKG-00.toc
+|       |   PYZ-00.pyz
+|       |   PYZ-00.toc
+|       |   warn-MemeHunterV8.9_AI.txt
+|       |   xref-MemeHunterV8.9_AI.html
+|       |   
+|       \---localpycs
+|               pyimod01_archive.pyc
+|               pyimod02_importers.pyc
+|               pyimod03_ctypes.pyc
+|               pyimod04_pywin32.pyc
+|               struct.pyc
+|               
++---core
+|   |   auto_backtest.py
+|   |   backtest_auditor.py
+|   |   backtest_engine.py
+|   |   backtest_report.py
+|   |   scheduler.py
+|   |   
+|   \---__pycache__
+|           backtest_auditor.cpython-312.pyc
+|           backtest_engine.cpython-312.pyc
+|           backtest_report.cpython-312.pyc
+|           
++---data
+|       backtest_audit.xlsx
+|       backtest_results.xlsx
+|       performance_report.xlsx
+|       signals.xlsx
+|       
++---dist
+|       MemeHunterV8.9_AI.exe
+|       
++---logs
+|       ai_reviewer.log
+|       memehunter.log
+|       memehunter_2026-07-21.log
+|       
++---old_v6_backup
+|       confirmation.py
+|       direction.py
+|       risk.py
+|       strategy.py
+|       
++---scanners_v7
+|   |   confidence_filter.py
+|   |   derivatives_engine.py
+|   |   entry_engine.py
+|   |   final_engine.py
+|   |   final_score_engine.py
+|   |   hunter_score.py
+|   |   liquidity_engine.py
+|   |   momentum_engine.py
+|   |   parallel_scanner.py
+|   |   reversal_engine.py
+|   |   risk_engine.py
+|   |   risk_manager.py
+|   |   signal_formatter.py
+|   |   signal_memory.py
+|   |   signal_pipeline.py
+|   |   technical_engine.py
+|   |   v7_runner.py
+|   |   
+|   \---__pycache__
+|           confidence_filter.cpython-312.pyc
+|           derivatives_engine.cpython-312.pyc
+|           entry_engine.cpython-312.pyc
+|           final_engine.cpython-312.pyc
+|           hunter_score.cpython-312.pyc
+|           liquidity_engine.cpython-312.pyc
+|           momentum_engine.cpython-312.pyc
+|           parallel_scanner.cpython-312.pyc
+|           reversal_engine.cpython-312.pyc
+|           risk_engine.cpython-312.pyc
+|           risk_manager.cpython-312.pyc
+|           signal_pipeline.cpython-312.pyc
+|           
++---scanners_v75
+|   |   ai_signal_adapter.py
+|   |   debug_engine.py
+|   |   debug_score.py
+|   |   decision_engine.py
+|   |   derivatives_engine.py
+|   |   early_hunter.py
+|   |   early_reversal_engine.py
+|   |   exhaustion_engine.py
+|   |   hunter_score.py
+|   |   market_structure_engine.py
+|   |   risk_manager.py
+|   |   signal_level.py
+|   |   signal_validator.py
+|   |   smart_money_adapter.py
+|   |   smart_money_engine.py
+|   |   smart_money_filter.py
+|   |   smart_money_quality.py
+|   |   trade_formatter.py
+|   |   v8_engine.py
+|   |   vote_collector.py
+|   |   __init__.py
+|   |   
+|   +---ai
+|   |   |   ai_config.py
+|   |   |   ai_logger.py
+|   |   |   ai_manager.py
+|   |   |   ai_models.py
+|   |   |   ai_parser.py
+|   |   |   ai_prompt.py
+|   |   |   __init__.py
+|   |   |   
+|   |   +---providers
+|   |   |   |   ollama_provider.py
+|   |   |   |   __init__.py
+|   |   |   |   
+|   |   |   \---__pycache__
+|   |   |           ollama_provider.cpython-312.pyc
+|   |   |           __init__.cpython-312.pyc
+|   |   |           
+|   |   \---__pycache__
+|   |           ai_config.cpython-312.pyc
+|   |           ai_logger.cpython-312.pyc
+|   |           ai_manager.cpython-312.pyc
+|   |           ai_models.cpython-312.pyc
+|   |           ai_parser.cpython-312.pyc
+|   |           ai_prompt.cpython-312.pyc
+|   |           __init__.cpython-312.pyc
+|   |           
+|   \---__pycache__
+|           ai_signal_adapter.cpython-312.pyc
+|           decision_engine.cpython-312.pyc
+|           derivatives_engine.cpython-312.pyc
+|           early_reversal_engine.cpython-312.pyc
+|           hunter_score.cpython-312.pyc
+|           market_structure_engine.cpython-312.pyc
+|           signal_level.cpython-312.pyc
+|           smart_money_adapter.cpython-312.pyc
+|           smart_money_engine.c

@@ -1,15 +1,14 @@
 # ============================================================
-# MEMEHUNTER AI V2
-# PROBABILITY ENGINE V11
-# + BTC MARKET FILTER
+# MEMEHUNTER AI V4.1
+# SMART PROBABILITY ENGINE
+# MEME REVERSAL HUNTER
 # ============================================================
 
 
-from config import MIN_SIGNAL_SCORE
-
-
-
 def calculate_probability(indicators, market_data=None):
+
+
+    market_data = market_data or {}
 
 
     long_score = 0
@@ -22,8 +21,39 @@ def calculate_probability(indicators, market_data=None):
 
 
     # ========================================================
+    # MARKET DATA
+    # ========================================================
+
+
+    funding = market_data.get(
+        "funding",
+        0
+    )
+
+
+    oi_change = market_data.get(
+        "oi_change",
+        0
+    )
+
+
+    market_type = market_data.get(
+        "market_type",
+        ""
+    )
+
+
+    change = market_data.get(
+        "change",
+        0
+    )
+
+
+
+    # ========================================================
     # RSI
     # ========================================================
+
 
     rsi = indicators.get(
         "rsi",
@@ -31,21 +61,43 @@ def calculate_probability(indicators, market_data=None):
     )
 
 
-    if rsi < 30:
+    if rsi >= 75:
 
-        long_score += 20
 
-        long_reasons.append(
-            "RSI Oversold"
+        short_score += 25
+
+        short_reasons.append(
+            "Extreme RSI Overbought"
         )
 
 
-    elif rsi > 70:
+    elif rsi >= 65:
 
-        short_score += 20
+
+        short_score += 15
 
         short_reasons.append(
             "RSI Overbought"
+        )
+
+
+    elif rsi <= 30:
+
+
+        long_score += 25
+
+        long_reasons.append(
+            "Extreme RSI Oversold"
+        )
+
+
+    elif rsi <= 35:
+
+
+        long_score += 15
+
+        long_reasons.append(
+            "RSI Oversold"
         )
 
 
@@ -54,33 +106,213 @@ def calculate_probability(indicators, market_data=None):
     # EMA TREND
     # ========================================================
 
+
     trend = indicators.get(
-        "ema_trend"
+        "ema_trend",
+        ""
     )
 
 
-    if trend == "BULLISH":
+    if trend == "BEARISH":
 
-        long_score += 15
-
-        long_reasons.append(
-            "Bullish EMA"
-        )
-
-
-    elif trend == "BEARISH":
 
         short_score += 15
 
         short_reasons.append(
-            "Bearish EMA"
+            "Bearish Trend"
+        )
+
+
+    elif trend == "BULLISH":
+
+
+        long_score += 15
+
+        long_reasons.append(
+            "Bullish Trend"
         )
 
 
 
     # ========================================================
-    # VOLUME
+    # FUNDING
     # ========================================================
+
+
+    if funding >= 0.0003:
+
+
+        short_score += 20
+
+        short_reasons.append(
+            "Long Crowd Overloaded"
+        )
+
+
+    elif funding > 0:
+
+
+        short_score += 10
+
+        short_reasons.append(
+            "Positive Funding"
+        )
+
+
+    elif funding <= -0.0003:
+
+
+        long_score += 20
+
+        long_reasons.append(
+            "Short Crowd Overloaded"
+        )
+
+
+
+    # ========================================================
+    # OPEN INTEREST
+    # ========================================================
+
+
+    if oi_change > 0.5:
+
+
+        long_score += 10
+
+        short_score += 10
+
+
+        long_reasons.append(
+            "OI Expansion"
+        )
+
+
+        short_reasons.append(
+            "OI Expansion"
+        )
+
+
+
+    elif oi_change < -0.1:
+
+
+        if market_type == "PUMP":
+
+
+            short_score += 25
+
+
+            short_reasons.append(
+                "OI Falling After Pump"
+            )
+
+
+
+        elif market_type == "DUMP":
+
+
+            long_score += 25
+
+
+            long_reasons.append(
+                "OI Falling After Dump"
+            )
+
+
+
+    # ========================================================
+    # PUMP CONTEXT
+    # ========================================================
+
+
+    if market_type == "PUMP":
+
+
+        if change >= 50:
+
+
+            short_score += 40
+
+            short_reasons.append(
+                "Extreme Pump +50%"
+            )
+
+
+        elif change >= 30:
+
+
+            short_score += 35
+
+            short_reasons.append(
+                "Strong Pump +30%"
+            )
+
+
+        elif change >= 20:
+
+
+            short_score += 30
+
+            short_reasons.append(
+                "Strong Pump Context"
+            )
+
+
+        elif change >= 10:
+
+
+            short_score += 20
+
+            short_reasons.append(
+                "Pump Context"
+            )
+
+
+
+    # ========================================================
+    # DUMP RECOVERY
+    # ========================================================
+
+
+    if market_type == "DUMP":
+
+
+        if change <= -50:
+
+
+            long_score += 40
+
+            long_reasons.append(
+                "Extreme Dump Recovery"
+            )
+
+
+        elif change <= -30:
+
+
+            long_score += 30
+
+            long_reasons.append(
+                "Heavy Dump Recovery"
+            )
+
+
+        elif change <= -15:
+
+
+            long_score += 20
+
+            long_reasons.append(
+                "Dump Recovery"
+            )
+
+
+
+    # ========================================================
+    # VOLUME SPIKE
+    # ========================================================
+
 
     if indicators.get(
         "volume_spike",
@@ -105,321 +337,30 @@ def calculate_probability(indicators, market_data=None):
 
 
     # ========================================================
-    # FUNDING
-    # ========================================================
-
-    if market_data:
-
-
-        funding = market_data.get(
-            "funding"
-        )
-
-
-        if funding is not None:
-
-
-            if funding < 0:
-
-
-                long_score += 20
-
-
-                long_reasons.append(
-                    "Negative Funding Crowd"
-                )
-
-
-            elif funding > 0:
-
-
-                short_score += 20
-
-
-                short_reasons.append(
-                    "Positive Funding Crowd"
-                )
-
-
-
-    # ========================================================
-    # OPEN INTEREST
-    # ========================================================
-
-    if market_data:
-
-
-        oi_change = market_data.get(
-            "oi_change"
-        )
-
-
-        if oi_change and oi_change > 0:
-
-
-            long_score += 15
-
-            short_score += 15
-
-
-            long_reasons.append(
-                "OI Increasing"
-            )
-
-
-            short_reasons.append(
-                "OI Increasing"
-            )
-
-
-
-    # ========================================================
-    # PUMP / DUMP CONTEXT
+    # LIMIT
     # ========================================================
 
 
-    pump_score = indicators.get(
-        "pump_score",
-        0
+    long_score = min(
+        long_score,
+        100
     )
 
 
-    if pump_score > 0:
-
-
-        short_score += pump_score
-
-
-        short_reasons.append(
-            "Strong Pump Context"
-        )
-
-
-
-    dump_score = indicators.get(
-        "dump_score",
-        0
+    short_score = min(
+        short_score,
+        100
     )
-
-
-    if dump_score > 0:
-
-
-        long_score += dump_score
-
-
-        long_reasons.append(
-            "Strong Dump Context"
-        )
-
-
-
-    # ========================================================
-    # WHALE
-    # ========================================================
-
-
-    if market_data:
-
-
-        whale = market_data.get(
-            "whale"
-        )
-
-
-        if whale:
-
-
-            side = whale.get(
-                "side"
-            )
-
-
-            score = whale.get(
-                "score",
-                0
-            )
-
-
-            reasons = whale.get(
-                "reasons",
-                []
-            )
-
-
-            if side == "SELL":
-
-
-                short_score += score
-
-
-                short_reasons.extend(
-                    reasons
-                )
-
-
-            elif side == "BUY":
-
-
-                long_score += score
-
-
-                long_reasons.extend(
-                    reasons
-                )
-
-
-
-    # ========================================================
-    # EXHAUSTION
-    # ========================================================
-
-
-    if market_data:
-
-
-        exhaustion = market_data.get(
-            "exhaustion"
-        )
-
-
-        if exhaustion:
-
-
-            side = exhaustion.get(
-                "side"
-            )
-
-
-            score = exhaustion.get(
-                "score",
-                0
-            )
-
-
-            reasons = exhaustion.get(
-                "reasons",
-                []
-            )
-
-
-            if side == "SHORT":
-
-
-                short_score += score
-
-
-                short_reasons.extend(
-                    reasons
-                )
-
-
-            elif side == "LONG":
-
-
-                long_score += score
-
-
-                long_reasons.extend(
-                    reasons
-                )
-
-
-
-    # ========================================================
-    # BTC MARKET FILTER
-    # ========================================================
-
-
-    if market_data:
-
-
-        btc = market_data.get(
-            "btc"
-        )
-
-
-        if btc:
-
-
-            btc_market = btc.get(
-                "market"
-            )
-
-
-
-            if btc_market == "BEARISH":
-
-
-                long_score -= 15
-
-
-                short_score += 10
-
-
-                short_reasons.append(
-                    "BTC Bearish Filter"
-                )
-
-
-
-            elif btc_market == "BULLISH":
-
-
-                long_score += 10
-
-
-                short_score -= 10
-
-
-                long_reasons.append(
-                    "BTC Bullish Filter"
-                )
-
-
-
-    # ========================================================
-    # MULTI FACTOR
-    # ========================================================
-
-
-    if len(short_reasons) >= 3:
-
-
-        short_score += 10
-
-
-        short_reasons.append(
-            "Multi Factor Short Setup"
-        )
-
-
-
-    if len(long_reasons) >= 3:
-
-
-        long_score += 10
-
-
-        long_reasons.append(
-            "Multi Factor Long Setup"
-        )
 
 
 
     return {
 
 
-        "long_probability": max(
-            0,
-            min(long_score,95)
-        ),
+        "long_probability": int(long_score),
 
 
-        "short_probability": max(
-            0,
-            min(short_score,95)
-        ),
+        "short_probability": int(short_score),
 
 
         "long_reasons": long_reasons,
@@ -427,40 +368,26 @@ def calculate_probability(indicators, market_data=None):
 
         "short_reasons": short_reasons
 
+
     }
 
 
 
 
 
+# ============================================================
+# SIGNAL
+# ============================================================
+
+
 def get_signal(probability):
 
 
-    long_score = probability.get(
-        "long_probability",
-        0
-    )
-
-
-    short_score = probability.get(
-        "short_probability",
-        0
-    )
-
-
-
-    if long_score >= MIN_SIGNAL_SCORE and long_score > short_score:
+    if probability["long_probability"] > probability["short_probability"]:
 
 
         return "LONG"
 
 
 
-    if short_score >= MIN_SIGNAL_SCORE and short_score > long_score:
-
-
-        return "SHORT"
-
-
-
-    return "NO SIGNAL"
+    return "SHORT"

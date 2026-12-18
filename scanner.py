@@ -1,7 +1,7 @@
 # ============================================================
-# MEMEHUNTER AI V2
-# MARKET SCANNER V2
-# BINANCE FUTURES TOP GAINER / LOSER
+# MemeHunter V7.5
+# Market Scanner
+# Binance Futures
 # ============================================================
 
 
@@ -12,9 +12,9 @@ from api.futures_scanner import (
 
 
 
-# ------------------------------------------------------------
-# Remove unwanted symbols
-# ------------------------------------------------------------
+# ============================================================
+# Filter
+# ============================================================
 
 
 BLACKLIST = [
@@ -29,17 +29,21 @@ BLACKLIST = [
 
 
 
-
-
-# ------------------------------------------------------------
-# Fast Candidate Filter
-# ------------------------------------------------------------
+# ============================================================
+# Candidate Filter
+# ============================================================
 
 
 def fast_filter(item):
 
 
-    symbol = item["symbol"]
+    symbol = item.get(
+
+        "symbol",
+
+        ""
+
+    )
 
 
     if symbol in BLACKLIST:
@@ -49,13 +53,14 @@ def fast_filter(item):
 
 
     change = item.get(
+
         "change",
+
         0
+
     )
 
 
-
-    # فقط حرکت‌های مهم
 
     if abs(change) < 5:
 
@@ -69,33 +74,33 @@ def fast_filter(item):
 
 
 
-# ------------------------------------------------------------
-# Main Scanner
-# ------------------------------------------------------------
+# ============================================================
+# Market Scanner
+# ============================================================
 
 
 def scan_market():
-
-
-    candidates = []
 
 
 
     print()
 
     print(
-        "🔥 BINANCE FUTURES SCANNER"
+
+        "🔥 MEMEHUNTER V7.5 MARKET SCANNER"
+
     )
 
     print(
-        "=" * 55
+
+        "=" * 60
+
     )
 
 
 
-    # -----------------------------
-    # Top Gainers
-    # -----------------------------
+    candidates = []
+
 
 
     gainers = get_top_gainers(
@@ -103,23 +108,6 @@ def scan_market():
         50
 
     )
-
-
-
-    print(
-
-        "Top Gainers:",
-
-        len(gainers)
-
-    )
-
-
-
-
-    # -----------------------------
-    # Top Losers
-    # -----------------------------
 
 
     losers = get_top_losers(
@@ -130,11 +118,15 @@ def scan_market():
 
 
 
+    raw_count = len(gainers) + len(losers)
+
+
+
     print(
 
-        "Top Losers:",
+        "Raw Candidates:",
 
-        len(losers)
+        raw_count
 
     )
 
@@ -145,19 +137,13 @@ def scan_market():
     for item in gainers:
 
 
+        item["type"] = "PUMP"
+
+
         if fast_filter(item):
 
 
-            candidates.append({
-
-                "symbol": item["symbol"],
-
-                "type": "PUMP",
-
-                "change": item["change"]
-
-            })
-
+            candidates.append(item)
 
 
 
@@ -165,29 +151,22 @@ def scan_market():
     for item in losers:
 
 
+        item["type"] = "DUMP"
+
+
         if fast_filter(item):
 
 
-            candidates.append({
-
-                "symbol": item["symbol"],
-
-                "type": "DUMP",
-
-                "change": item["change"]
-
-            })
+            candidates.append(item)
 
 
 
 
 
 
-    # حذف تکراری‌ها
-
+    # remove duplicates
 
     final = []
-
 
     seen = set()
 
@@ -196,15 +175,16 @@ def scan_market():
     for item in candidates:
 
 
-        if item["symbol"] not in seen:
+        symbol = item["symbol"]
+
+
+        if symbol not in seen:
 
 
             final.append(item)
 
+            seen.add(symbol)
 
-            seen.add(
-                item["symbol"]
-            )
 
 
 
@@ -222,16 +202,20 @@ def scan_market():
 
 
 
-    for x in final[:20]:
+    for item in final[:20]:
 
 
         print(
 
-            x["symbol"],
+            item["symbol"],
 
-            x["type"],
+            "|",
 
-            x["change"],
+            item["type"],
+
+            "|",
+
+            item["change"],
 
             "%"
 

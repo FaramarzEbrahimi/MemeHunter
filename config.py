@@ -1,12 +1,15 @@
 # ============================================================
-# MEMEHUNTER AI V2
+# MEMEHUNTER AI V7
 # CONFIGURATION
 # ============================================================
 
 
-# Binance Futures
+# ============================================================
+# BINANCE FUTURES
+# ============================================================
 
 BINANCE_FUTURES_URL = "https://fapi.binance.com"
+
 
 
 
@@ -16,9 +19,9 @@ BINANCE_FUTURES_URL = "https://fapi.binance.com"
 
 DEV_MODE = True
 
-
-
-# فقط برای تست سریع
+# ============================================================
+# DEV TEST SYMBOLS
+# ============================================================
 
 TEST_SYMBOLS = [
 
@@ -30,10 +33,11 @@ TEST_SYMBOLS = [
     "SXTUSDT",
     "EVAAUSDT",
     "TUSDT",
-    "BTCUSDT",
-    "ETHUSDT"
+    "ONEUSDT",
+    "ERAUSDT"
 
 ]
+
 
 
 
@@ -48,7 +52,7 @@ MAX_WORKERS = 5
 
 TIMEFRAMES = {
 
-    "fast": "5m",
+    "fast": "3m",   # ← تغییر از 5m به 3m
 
     "medium": "15m",
 
@@ -58,39 +62,72 @@ TIMEFRAMES = {
 
 
 
-# حداقل امتیاز برای نمایش سیگنال
+
+# ============================================================
+# MEMEHUNTER V8.7 SIGNAL SETTINGS
+# ============================================================
+
+
+# حداقل امتیاز عبور از فیلتر نهایی
 
 MIN_SIGNAL_SCORE = 60
+
+
+
+# حداقل Confidence برای تایید جهت
+
+MIN_DIRECTION_CONFIDENCE = 70
+
+
+
+# حالت DEV
+
+DEV_MODE = True
+
+
+
+# تعداد Thread ها
+
+MAX_WORKERS = 10
+
+
+
+
+
+
 # ============================================================
-# INDICATOR SETTINGS
+# INDICATORS
 # ============================================================
 
 
 RSI_PERIOD = 14
 
 
-EMA_FAST = 20
+
+# EMA اصلی فعلی پروژه
+
+EMA_FAST = 8
 
 
-EMA_SLOW = 50
+EMA_SLOW = 21
 
-
-VOLUME_PERIOD = 20
-# ============================================================
-# INDICATOR SETTINGS
-# ============================================================
-
-
-RSI_PERIOD = 14
-
-
-EMA_FAST = 20
-
-
-EMA_SLOW = 50
 
 
 VOLUME_PERIOD = 20
+
 
 
 VOLUME_SPIKE_MULTIPLIER = 2
+
+
+
+
+# ============================================================
+# TELEGRAM SETTINGS
+# ============================================================
+
+
+TELEGRAM_TOKEN = "8685874816:AAH_cSIFh8cSGJoQHSo0v2yNG67MtC0gzRI"
+
+
+TELEGRAM_CHAT_ID = "124015582"

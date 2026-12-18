@@ -1,0 +1,3246 @@
+alyze_market_context(
+            df
+        )
+
+
+        indicators["pump_score"] = context.get(
+            "pump_score",
+            0
+        )
+
+
+        indicators["dump_score"] = context.get(
+            "dump_score",
+            0
+        )
+
+
+        indicators["context_reasons"] = context.get(
+            "reasons",
+            []
+        )
+
+
+
+    # --------------------------------------------------------
+    # Probability Calculation
+    # --------------------------------------------------------
+
+
+    probability = calculate_probability(
+
+        indicators,
+
+        market_data
+
+    )
+
+
+
+    signal = get_signal(
+        probability
+    )
+
+
+
+    result = {
+
+
+        "symbol": symbol,
+
+
+        "signal": signal,
+
+
+        "long_probability":
+            probability["long_probability"],
+
+
+        "short_probability":
+            probability["short_probability"],
+
+
+
+        "long_reasons":
+            probability["long_reasons"],
+
+
+
+        "short_reasons":
+            probability["short_reasons"],
+
+
+    }
+
+
+
+    return result
+
+
+
+
+
+# ============================================================
+# Trade Plan
+# ============================================================
+
+
+def create_trade_plan(signal_data):
+
+
+    signal = signal_data["signal"]
+
+
+
+    if signal == "LONG":
+
+
+        return {
+
+
+            "side": "LONG",
+
+
+            "entry": "CURRENT PRICE",
+
+
+            "stop_loss": "-2%",
+
+
+            "take_profit_1": "+3%",
+
+
+            "take_profit_2": "+5%"
+
+
+        }
+
+
+
+
+    elif signal == "SHORT":
+
+
+        return {
+
+
+            "side": "SHORT",
+
+
+            "entry": "CURRENT PRICE",
+
+
+            "stop_loss": "+2%",
+
+
+            "take_profit_1": "-3%",
+
+
+            "take_profit_2": "-5%"
+
+
+        }
+
+
+
+    return None
+
+
+
+
+
+# ============================================================
+# Display Signal
+# ============================================================
+
+
+def print_signal(signal_data):
+
+
+    print("\nðŸ”¥ MEMEHUNTER SIGNAL")
+
+    print("-" * 50)
+
+
+
+    print(
+        "SYMBOL:",
+        signal_data["symbol"]
+    )
+
+
+    print(
+        "SIDE:",
+        signal_data["signal"]
+    )
+
+
+
+    print(
+        "LONG:",
+        signal_data["long_probability"],
+        "%"
+    )
+
+
+
+    print(
+        "SHORT:",
+        signal_data["short_probability"],
+        "%"
+    )
+
+
+
+    if signal_data["signal"] == "LONG":
+
+
+        print(
+            "REASONS:",
+            signal_data["long_reasons"]
+        )
+
+
+
+    elif signal_data["signal"] == "SHORT":
+
+
+        print(
+            "REASONS:",
+            signal_data["short_reasons"]
+        )
+============================================================
+FILE: probability.py
+SIZE: 6146 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER AI V4.1
+# SMART PROBABILITY ENGINE
+# MEME REVERSAL HUNTER
+# ============================================================
+
+
+def calculate_probability(indicators, market_data=None):
+
+
+    market_data = market_data or {}
+
+
+    long_score = 0
+    short_score = 0
+
+
+    long_reasons = []
+    short_reasons = []
+
+
+
+    # ========================================================
+    # MARKET DATA
+    # ========================================================
+
+
+    funding = market_data.get(
+        "funding",
+        0
+    )
+
+
+    oi_change = market_data.get(
+        "oi_change",
+        0
+    )
+
+
+    market_type = market_data.get(
+        "market_type",
+        ""
+    )
+
+
+    change = market_data.get(
+        "change",
+        0
+    )
+
+
+
+    # ========================================================
+    # RSI
+    # ========================================================
+
+
+    rsi = indicators.get(
+        "rsi",
+        50
+    )
+
+
+    if rsi >= 75:
+
+
+        short_score += 25
+
+        short_reasons.append(
+            "Extreme RSI Overbought"
+        )
+
+
+    elif rsi >= 65:
+
+
+        short_score += 15
+
+        short_reasons.append(
+            "RSI Overbought"
+        )
+
+
+    elif rsi <= 30:
+
+
+        long_score += 25
+
+        long_reasons.append(
+            "Extreme RSI Oversold"
+        )
+
+
+    elif rsi <= 35:
+
+
+        long_score += 15
+
+        long_reasons.append(
+            "RSI Oversold"
+        )
+
+
+
+    # ========================================================
+    # EMA TREND
+    # ========================================================
+
+
+    trend = indicators.get(
+        "ema_trend",
+        ""
+    )
+
+
+    if trend == "BEARISH":
+
+
+        short_score += 15
+
+        short_reasons.append(
+            "Bearish Trend"
+        )
+
+
+    elif trend == "BULLISH":
+
+
+        long_score += 15
+
+        long_reasons.append(
+            "Bullish Trend"
+        )
+
+
+
+    # ========================================================
+    # FUNDING
+    # ========================================================
+
+
+    if funding >= 0.0003:
+
+
+        short_score += 20
+
+        short_reasons.append(
+            "Long Crowd Overloaded"
+        )
+
+
+    elif funding > 0:
+
+
+        short_score += 10
+
+        short_reasons.append(
+            "Positive Funding"
+        )
+
+
+    elif funding <= -0.0003:
+
+
+        long_score += 20
+
+        long_reasons.append(
+            "Short Crowd Overloaded"
+        )
+
+
+
+    # ========================================================
+    # OPEN INTEREST
+    # ========================================================
+
+
+    if oi_change > 0.5:
+
+
+        long_score += 10
+
+        short_score += 10
+
+
+        long_reasons.append(
+            "OI Expansion"
+        )
+
+
+        short_reasons.append(
+            "OI Expansion"
+        )
+
+
+
+    elif oi_change < -0.1:
+
+
+        if market_type == "PUMP":
+
+
+            short_score += 25
+
+
+            short_reasons.append(
+                "OI Falling After Pump"
+            )
+
+
+
+        elif market_type == "DUMP":
+
+
+            long_score += 25
+
+
+            long_reasons.append(
+                "OI Falling After Dump"
+            )
+
+
+
+    # ========================================================
+    # PUMP CONTEXT
+    # ========================================================
+
+
+    if market_type == "PUMP":
+
+
+        if change >= 50:
+
+
+            short_score += 40
+
+            short_reasons.append(
+                "Extreme Pump +50%"
+            )
+
+
+        elif change >= 30:
+
+
+            short_score += 35
+
+            short_reasons.append(
+                "Strong Pump +30%"
+            )
+
+
+        elif change >= 20:
+
+
+            short_score += 30
+
+            short_reasons.append(
+                "Strong Pump Context"
+            )
+
+
+        elif change >= 10:
+
+
+            short_score += 20
+
+            short_reasons.append(
+                "Pump Context"
+            )
+
+
+
+    # ========================================================
+    # DUMP RECOVERY
+    # ========================================================
+
+
+    if market_type == "DUMP":
+
+
+        if change <= -50:
+
+
+            long_score += 40
+
+            long_reasons.append(
+                "Extreme Dump Recovery"
+            )
+
+
+        elif change <= -30:
+
+
+            long_score += 30
+
+            long_reasons.append(
+                "Heavy Dump Recovery"
+            )
+
+
+        elif change <= -15:
+
+
+            long_score += 20
+
+            long_reasons.append(
+                "Dump Recovery"
+            )
+
+
+
+    # ========================================================
+    # VOLUME SPIKE
+    # ========================================================
+
+
+    if indicators.get(
+        "volume_spike",
+        False
+    ):
+
+
+        long_score += 10
+
+        short_score += 10
+
+
+        long_reasons.append(
+            "Volume Spike"
+        )
+
+
+        short_reasons.append(
+            "Volume Spike"
+        )
+
+
+
+    # ========================================================
+    # LIMIT
+    # ========================================================
+
+
+    long_score = min(
+        long_score,
+        100
+    )
+
+
+    short_score = min(
+        short_score,
+        100
+    )
+
+
+
+    return {
+
+
+        "long_probability": int(long_score),
+
+
+        "short_probability": int(short_score),
+
+
+        "long_reasons": long_reasons,
+
+
+        "short_reasons": short_reasons
+
+
+    }
+
+
+
+
+
+# ============================================================
+# SIGNAL
+# ============================================================
+
+
+def get_signal(probability):
+
+
+    if probability["long_probability"] > probability["short_probability"]:
+
+
+        return "LONG"
+
+
+
+    return "SHORT"
+============================================================
+FILE: probability_backup.py
+SIZE: 5814 bytes
+============================================================
+# ============================================================
+# MEMEHUNTER AI V3
+# SMART PROBABILITY ENGINE V5
+# PUMP / DUMP REVERSAL MODEL
+# ============================================================
+
+
+def calculate_probability(indicators, market_data=None):
+
+    market_data = market_data or {}
+
+    long_score = 0
+    short_score = 0
+
+    long_reasons = []
+    short_reasons = []
+
+
+    # ============================
+    # MARKET DATA
+    # ============================
+
+    funding = market_data.get(
+        "funding",
+        0
+    )
+
+    oi_change = market_data.get(
+        "oi_change",
+        0
+    )
+
+    market_type = market_data.get(
+        "market_type",
+        ""
+    )
+
+    change = market_data.get(
+        "change",
+        0
+    )
+
+    exhaustion = market_data.get(
+        "exhaustion",
+        {}
+    )
+
+
+    # ============================
+    # RSI
+    # ============================
+
+    rsi = indicators.get(
+        "rsi",
+        50
+    )
+
+
+    if rsi >= 75:
+
+        short_score += 20
+
+        short_reasons.append(
+            "Extreme RSI Overbought"
+        )
+
+
+    elif rsi >= 65:
+
+        short_score += 10
+
+        short_reasons.append(
+            "RSI Overbought"
+        )
+
+
+    elif rsi <= 25:
+
+        long_score += 20
+
+        long_reasons.append(
+            "Extreme RSI Oversold"
+        )
+
+
+    elif rsi <= 35:
+
+        long_score += 10
+
+        long_reasons.append(
+            "RSI Oversold"
+        )
+
+
+
+    # ============================
+    # EMA TREND
+    # ============================
+
+    trend = indicators.get(
+        "ema_trend",
+        ""
+    )
+
+
+    if trend == "BULLISH":
+
+        long_score += 15
+
+        long_reasons.append(
+            "Bullish Trend"
+        )
+
+
+    elif trend == "BEARISH":
+
+        short_score += 15
+
+        short_reasons.append(
+            "Bearish Trend"
+        )
+
+
+
+    # ============================
+    # FUNDING
+    # ============================
+
+    if funding > 0:
+
+        short_score += 15
+
+        short_reasons.append(
+            "Long Crowd Overloaded"
+        )
+
+
+    elif funding < 0:
+
+        long_score += 15
+
+        long_reasons.append(
+            "Short Crowd Overloaded"
+        )
+
+
+
+    # ============================
+    # OPEN INTEREST
+    # ============================
+
+    if oi_change > 0:
+
+
+        if market_type == "PUMP":
+
+            short_score += 15
+
+            short_reasons.append(
+                "Late Longs Trapped"
+            )
+
+
+        elif market_type == "DUMP":
+
+            long_score += 15
+
+            long_reasons.append(
+                "Shorts Exhaustion"
+            )
+
+
+        else:
+
+            long_score += 5
+            short_score += 5
+
+
+            long_reasons.append(
+                "OI Rising"
+            )
+
+            short_reasons.append(
+                "OI Rising"
+            )
+
+
+
+    # ============================
+    # VOLUME
+    # ============================
+
+    if indicators.get(
+        "volume_spike",
+        False
+    ):
+
+
+        long_score += 10
+
+        short_score += 10
+
+
+        long_reasons.append(
+            "Volume Expansion"
+        )
+
+        short_reasons.append(
+            "Volume Expansion"
+        )
+
+
+
+    # ============================
+    # EXHAUSTION
+    # ============================
+
+
+    if exhaustion.get(
+        "pump_exhaustion",
+        False
+    ):
+
+        short_score += 25
+
+        short_reasons.append(
+            "Pump Exhaustion"
+        )
+
+
+
+    if exhaustion.get(
+        "dump_capitulation",
+        False
+    ):
+
+        long_score += 25
+
+        long_reasons.append(
+            "Dump Capitulation"
+        )
+
+
+
+    # ============================
+    # PUMP / DUMP CONTEXT
+    # ============================
+
+
+    if market_type == "PUMP":
+
+
+        if change >= 200:
+
+            short_score += 30
+
+            short_reasons.append(
+                "Extreme Pump Reversal"
+            )
+
+
+        elif change >= 100:
+
+            short_score += 25
+
+            short_reasons.append(
+                "Huge Pump"
+            )
+
+
+        elif change >= 50:
+
+            short_score += 15
+
+            short_reasons.append(
+                "Strong Pump"
+            )
+
+
+        elif change >= 20:
+
+            short_score += 10
+
+            short_reasons.append(
+                "Pump Context"
+            )
+
+
+
+    elif market_type == "DUMP":
+
+
+        if change <= -50:
+
+            long_score += 30
+
+            long_reasons.append(
+                "Extreme Dump Recovery"
+            )
+
+
+        elif change <= -25:
+
+            long_score += 20
+
+            long_reasons.append(
+                "Strong Dump"
+            )
+
+
+        elif change <= -10:
+
+            long_score += 10
+
+            long_reasons.append(
+                "Dump Context"
+            )
+
+
+
+    # ============================
+    # LIMIT
+    # ============================
+
+
+    long_score = min(
+        long_score,
+        100
+    )
+
+
+    short_score = min(
+        short_score,
+        100
+    )
+
+
+    return {
+
+        "long_probability": int(long_score),
+
+        "short_probability": int(short_score),
+
+        "long_reasons": long_reasons,
+
+        "short_reasons": short_reasons
+
+    }
+
+
+
+
+def get_signal(probability):
+
+
+    long_p = probability["long_probability"]
+
+    short_p = probability["short_probability"]
+
+
+    if long_p > short_p:
+
+        return "LONG"
+
+
+    elif short_p > long_p:
+
+        return "SHORT"
+
+
+    return "WAIT"
+============================================================
+FILE: PROJECT_SNAPSHOT_SAFE.txt
+SIZE: 694379 bytes
+============================================================
+============================================================
+MEMEHUNTER PROJECT SAFE SOURCE SNAPSHOT
+============================================================
+CREATED: 2026-08-16 11:06:56
+ROOT: C:\Projects\MemeHunterV2
+FILE COUNT: 130
+============================================================
+SENSITIVE VALUES ARE MASKED
+============================================================
+
+
+============================================================
+FILE: .gitignore
+SIZE: 32 bytes
+============================================================
+
+__pycache__/
+*.pyc
+.env
+logs/
+
+
+============================================================
+FILE: ai_score.py
+SIZE: 1705 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER AI V6.3
+# ADVANCED AI SCORE ENGINE
+# MARKET CONTEXT + REVERSAL MODEL
+# ============================================================
+
+
+def calculate_ai_score(
+    probability,
+    confirmation,
+    context=0,
+    reversal=0
+):
+
+
+    score = (
+
+        probability * 0.35
+
+        +
+
+        confirmation * 0.30
+
+        +
+
+        context * 0.20
+
+        +
+
+        reversal * 0.15
+
+    )
+
+
+    if score > 100:
+        score = 100
+
+
+    if score < 0:
+        score = 0
+
+
+    return int(score)
+
+
+
+def get_ai_status(score):
+
+
+    if score >= 85:
+
+        return "ðŸ”¥ SNIPER SETUP"
+
+
+
+    elif score >= 70:
+
+        return "âš¡ HIGH QUALITY"
+
+
+
+    elif score >= 55:
+
+        return "ðŸ‘€ WATCHLIST"
+
+
+
+    elif score >= 40:
+
+        return "EARLY SETUP"
+
+
+
+    else:
+
+        return "LOW QUALITY"
+
+
+
+# ============================================================
+# BONUS ENGINE
+# ============================================================
+
+
+def calculate_bonus(
+    reasons
+):
+
+
+    bonus = 0
+
+
+
+    bullish_words = [
+
+        "Whale Buying",
+        "Short Crowd Overloaded",
+        "OI Falling After Dump",
+        "Momentum Shift"
+
+    ]
+
+
+
+    bearish_words = [
+
+        "Whale Selling",
+        "Long Crowd Overloaded",
+        "OI Falling After Pump",
+        "Pump Exhaustion"
+
+    ]
+
+
+
+    for r in reasons:
+
+
+        if r in bullish_words:
+
+            bonus += 5
+
+
+
+        if r in bearish_words:
+
+            bonus += 5
+
+
+
+    if bonus > 20:
+
+        bonus = 20
+
+
+
+    return bonus
+
+
+============================================================
+FILE: btc_filter.py
+SIZE: 1444 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER AI V2
+# BTC MARKET FILTER ENGINE V1
+# ============================================================
+
+
+def analyze_btc(indicators):
+
+
+    result = {
+
+
+        "market": "NEUTRAL",
+
+
+        "score": 0,
+
+
+        "reasons": []
+
+    }
+
+
+
+    rsi = indicators.get(
+        "rsi",
+        50
+    )
+
+
+    trend = indicators.get(
+        "ema_trend"
+    )
+
+
+
+    # ========================================================
+    # BTC Trend
+    # ========================================================
+
+
+    if trend == "BULLISH":
+
+
+        result["market"] = "BULLISH"
+
+
+        result["score"] += 15
+
+
+        result["reasons"].append(
+            "BTC Bullish Trend"
+        )
+
+
+
+    elif trend == "BEARISH":
+
+
+        result["market"] = "BEARISH"
+
+
+        result["score"] -= 15
+
+
+        result["reasons"].append(
+            "BTC Bearish Trend"
+        )
+
+
+
+    # ========================================================
+    # BTC RSI
+    # ========================================================
+
+
+    if rsi > 70:
+
+
+        result["score"] -= 10
+
+
+        result["reasons"].append(
+            "BTC Overbought"
+        )
+
+
+
+    elif rsi < 30:
+
+
+        result["score"] += 10
+
+
+        result["reasons"].append(
+            "BTC Oversold"
+        )
+
+
+
+    return result
+
+
+============================================================
+FILE: config.py
+SIZE: 2178 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER AI V7
+# CONFIGURATION
+# ============================================================
+
+
+# ============================================================
+# BINANCE FUTURES
+# ============================================================
+
+BINANCE_FUTURES_URL = "https://fapi.binance.com"
+
+
+
+
+# ============================================================
+# DEVELOPMENT MODE
+# ============================================================
+
+DEV_MODE = True
+
+# ============================================================
+# DEV TEST SYMBOLS
+# ============================================================
+
+TEST_SYMBOLS = [
+
+    "0GUSDT",
+    "AKEUSDT",
+    "KORUUSDT",
+    "BILLUSDT",
+    "LABUSDT",
+    "SXTUSDT",
+    "EVAAUSDT",
+    "TUSDT",
+    "ONEUSDT",
+    "ERAUSDT"
+
+]
+
+
+
+
+
+# ============================================================
+# SCANNER SETTINGS
+# ============================================================
+
+
+MAX_WORKERS = 5
+
+
+
+TIMEFRAMES = {
+
+    "fast": "5m",
+
+    "medium": "15m",
+
+    "slow": "1h"
+
+}
+
+
+
+
+
+# ============================================================
+# MEMEHUNTER V8.7 SIGNAL SETTINGS
+# ============================================================
+
+
+# Ø­Ø¯Ø§Ù‚Ù„ Ø§Ù…ØªÛŒØ§Ø² Ø¹Ø¨ÙˆØ± Ø§Ø² ÙÛŒÙ„ØªØ± Ù†Ù‡Ø§ÛŒÛŒ
+
+MIN_SIGNAL_SCORE = 60
+
+
+
+# Ø­Ø¯Ø§Ù‚Ù„ Confidence Ø¨Ø±Ø§ÛŒ ØªØ§ÛŒÛŒØ¯ Ø¬Ù‡Øª
+
+MIN_DIRECTION_CONFIDENCE = 70
+
+
+
+# Ø­Ø§Ù„Øª DEV
+
+DEV_MODE = True
+
+
+
+# ØªØ¹Ø¯Ø§Ø¯ Thread Ù‡Ø§
+
+MAX_WORKERS = 10
+
+
+
+
+
+
+
+# ============================================================
+# INDICATORS
+# ============================================================
+
+
+RSI_PERIOD = 14
+
+
+
+# EMA Ø§ØµÙ„ÛŒ ÙØ¹Ù„ÛŒ Ù¾Ø±ÙˆÚ˜Ù‡
+
+EMA_FAST = 8
+
+
+EMA_SLOW = 21
+
+
+
+VOLUME_PERIOD = 20
+
+
+
+VOLUME_SPIKE_MULTIPLIER = 2
+
+
+
+
+
+# ============================================================
+# TELEGRAM SETTINGS
+# ============================================================
+
+
+TELEGRAM_TOKEN = "[REDACTED]"
+
+
+TELEGRAM_CHAT_ID = "124015582"
+
+
+============================================================
+FILE: context.py
+SIZE: 1659 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER AI V2
+# PUMP / DUMP CONTEXT ENGINE
+# ============================================================
+
+
+def analyze_market_context(df):
+
+
+    result = {
+
+        "pump_score": 0,
+
+        "dump_score": 0,
+
+        "reasons": []
+
+    }
+
+
+
+    if df is None or len(df) < 20:
+
+        return result
+
+
+
+    current = df.iloc[-1]
+
+
+    previous = df.iloc[-10]
+
+
+
+    change = (
+
+        current["close"]
+
+        -
+
+        previous["close"]
+
+    ) / previous["close"] * 100
+
+
+
+
+    volume_ratio = (
+
+        current["volume"]
+
+        /
+
+        df["volume"].mean()
+
+    )
+
+
+
+
+    # ========================================================
+    # STRONG PUMP DETECTION
+    # ========================================================
+
+
+    if change > 8:
+
+
+        result["pump_score"] += 20
+
+
+        result["reasons"].append(
+
+            "Strong Pump"
+
+        )
+
+
+
+    if volume_ratio > 2:
+
+
+        result["pump_score"] += 15
+
+
+        result["reasons"].append(
+
+            "High Volume Pump"
+
+        )
+
+
+
+
+
+    # ========================================================
+    # STRONG DUMP DETECTION
+    # ========================================================
+
+
+    if change < -8:
+
+
+        result["dump_score"] += 20
+
+
+        result["reasons"].append(
+
+            "Strong Dump"
+
+        )
+
+
+
+    if volume_ratio > 2:
+
+
+        result["dump_score"] += 15
+
+
+        result["reasons"].append(
+
+            "High Volume Dump"
+
+        )
+
+
+
+    return result
+
+
+============================================================
+FILE: debug_pipeline_v7.py
+SIZE: 380 bytes
+============================================================
+
+from scanners_v7.signal_pipeline import run_signal_pipeline
+
+
+
+result = run_signal_pipeline(
+
+    "AKEUSDT",
+
+    0.125,
+
+
+    {
+        "24h":57,
+        "1h":-0.2,
+        "15m":-0.8,
+        "5m":-0.8
+    },
+
+
+    {
+        "oi_change":8,
+        "funding":0.0011,
+        "price_change_24h":57
+    }
+
+)
+
+
+print("\nðŸ”¥ FINAL RESULT")
+print(result)
+
+
+============================================================
+FILE: debug_signal.py
+SIZE: 3355 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER AI DEBUG SIGNAL ENGINE
+# MARKET DATA DEBUG
+# ============================================================
+
+
+from scanner import scan_market
+
+
+from api.market import get_klines
+
+
+from api.funding import get_funding_rate
+
+
+from api.open_interest import (
+    get_open_interest,
+    get_oi_change
+)
+
+
+from indicators import analyze_indicators
+
+
+from strategy import analyze_symbol
+
+
+
+
+
+def analyze_debug(candidate):
+
+
+    symbol = candidate["symbol"]
+
+
+    print()
+    print("=" * 60)
+    print(symbol)
+    print("=" * 60)
+
+
+
+    try:
+
+
+        df = get_klines(
+
+            symbol,
+
+            interval="5m",
+
+            limit=100
+
+        )
+
+
+        if df is None:
+
+            print("NO KLINE DATA")
+
+            return
+
+
+
+        indicators = analyze_indicators(df)
+
+
+
+        funding = get_funding_rate(symbol)
+
+
+        oi = get_open_interest(symbol)
+
+
+        oi_change = get_oi_change(symbol)
+
+
+
+        market_data = {
+
+
+            "funding": funding,
+
+
+            "open_interest": oi,
+
+
+            "oi_change": oi_change,
+
+
+            "market_type": candidate["type"],
+
+
+            "change": candidate["change"],
+
+
+        }
+
+
+
+        print()
+
+        print("MARKET DATA")
+
+        print("-" * 40)
+
+
+        print(
+
+            "Funding:",
+
+            funding
+
+        )
+
+
+        print(
+
+            "Open Interest:",
+
+            oi
+
+        )
+
+
+        print(
+
+            "OI Change:",
+
+            oi_change
+
+        )
+
+
+        print(
+
+            "Market Type:",
+
+            candidate["type"]
+
+        )
+
+
+        print(
+
+            "24H Change:",
+
+            candidate["change"]
+
+        )
+
+
+
+        print()
+
+        print("INDICATORS")
+
+        print("-" * 40)
+
+
+        print(indicators)
+
+
+
+        result = analyze_symbol(
+
+            symbol,
+
+            indicators,
+
+            market_data,
+
+            df
+
+        )
+
+
+
+        if result:
+
+
+            print()
+
+            print("SIGNAL")
+
+            print("-" * 40)
+
+
+            print(
+
+                "LONG:",
+
+                result["long_probability"]
+
+            )
+
+
+            print(
+
+                "SHORT:",
+
+                result["short_probability"]
+
+            )
+
+
+            print()
+
+            print(
+
+                "LONG REASONS:",
+
+                result["long_reasons"]
+
+            )
+
+
+            print()
+
+            print(
+
+                "SHORT REASONS:",
+
+                result["short_reasons"]
+
+            )
+
+
+
+    except Exception as e:
+
+
+        print(
+
+            "DEBUG ERROR:",
+
+            symbol,
+
+            e
+
+        )
+
+
+
+
+
+
+def run_debug():
+
+
+    print()
+
+    print("DEBUG START")
+
+    print()
+
+
+
+    candidates = scan_market()
+
+
+
+    print()
+
+    print(
+
+        "CANDIDATES:",
+
+        len(candidates)
+
+    )
+
+
+
+    print()
+
+
+
+    # ÙÙ‚Ø· 10 ØªØ§ÛŒ Ø§ÙˆÙ„ Ø¨Ø±Ø§ÛŒ ØªØ³Øª Ø³Ø±ÛŒØ¹
+
+    for item in candidates[:10]:
+
+
+        analyze_debug(item)
+
+
+
+    print()
+
+    print("DEBUG FINISHED")
+
+
+
+
+
+if __name__ == "__main__":
+
+
+    run_debug()
+
+
+============================================================
+FILE: debug_v7.py
+SIZE: 5298 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER V7.1 CORE DEBUG
+# ============================================================
+
+from api.top_movers import get_candidates
+
+from api.binance import get_derivatives_data
+
+from api.oi_history import get_oi_change_data
+
+from scanners_v7.momentum_engine import calculate_momentum
+
+from scanners_v7.reversal_engine import calculate_reversal
+
+from scanners_v7.liquidity_engine import calculate_liquidity
+
+from scanners_v7.derivatives_engine import calculate_derivatives_score
+
+
+print("""
+ðŸ”¥ MEMEHUNTER V7.1 CORE DEBUG
+============================================================
+""")
+
+
+# ------------------------------------------------------------
+# GET MARKET CANDIDATES
+# ------------------------------------------------------------
+
+candidates = get_candidates()
+
+
+print("\nðŸ”¥ BINANCE FUTURES V7 SCANNER")
+print("=======================================================")
+
+print("Candidates:", len(candidates))
+
+
+# ------------------------------------------------------------
+# DEBUG LOOP
+# ------------------------------------------------------------
+
+
+for item in candidates[:10]:
+
+    try:
+
+        # FIX DICT ISSUE
+        if isinstance(item, dict):
+
+            symbol = item.get("symbol")
+
+        else:
+
+            symbol = item
+
+
+        print("\n")
+        print("="*60)
+        print(symbol)
+        print("="*60)
+
+
+
+        # ==========================
+        # MOMENTUM
+        # ==========================
+
+        momentum = calculate_momentum(symbol)
+
+
+        print("\nMOMENTUM")
+        print("--------------------------------")
+        print(momentum)
+
+
+
+        # ==========================
+        # REVERSAL
+        # ==========================
+
+        reversal = calculate_reversal(
+            symbol,
+            momentum
+        )
+
+
+        print("\nREVERSAL SCORE")
+        print("--------------------------------")
+
+        print(
+            "LONG:",
+            reversal["long_score"],
+            "/50"
+        )
+
+        print(
+            "SHORT:",
+            reversal["short_score"],
+            "/50"
+        )
+
+        print(
+            "LONG REASONS:",
+            reversal["long_reasons"]
+        )
+
+        print(
+            "SHORT REASONS:",
+            reversal["short_reasons"]
+        )
+
+
+
+        # ==========================
+        # LIQUIDITY
+        # ==========================
+
+
+        liquidity = calculate_liquidity(
+            symbol,
+            momentum
+        )
+
+
+        print("\nLIQUIDITY SCORE")
+        print("--------------------------------")
+
+        print(
+            "LONG:",
+            liquidity["long_score"],
+            "/35"
+        )
+
+        print(
+            "SHORT:",
+            liquidity["short_score"],
+            "/35"
+        )
+
+        print(
+            "LONG REASONS:",
+            liquidity["long_reasons"]
+        )
+
+        print(
+            "SHORT REASONS:",
+            liquidity["short_reasons"]
+        )
+
+
+
+        # ==========================
+        # DERIVATIVES
+        # ==========================
+
+
+        derivatives = get_derivatives_data(symbol)
+
+
+        oi_data = get_oi_change_data(
+            symbol,
+            derivatives["oi"]
+        )
+
+
+        derivative_input={
+
+            "oi_change":
+            oi_data["oi_change"],
+
+            "funding":
+            derivatives["funding"],
+
+            "price_change_24h":
+            momentum["24h"]
+
+        }
+
+
+        dscore = calculate_derivatives_score(
+            derivative_input
+        )
+
+
+        print("\nDERIVATIVES SCORE")
+        print("--------------------------------")
+
+
+        print(
+            "LONG:",
+            dscore["long_score"],
+            "/30"
+        )
+
+
+        print(
+            "SHORT:",
+            dscore["short_score"],
+            "/30"
+        )
+
+
+        print(
+            "LONG REASONS:",
+            dscore["long_reasons"]
+        )
+
+
+        print(
+            "SHORT REASONS:",
+            dscore["short_reasons"]
+        )
+
+
+
+        # ==========================
+        # FINAL SCORE
+        # ==========================
+
+
+        long_total = (
+
+            reversal["long_score"]
+
+            +
+            liquidity["long_score"]
+
+            +
+            dscore["long_score"]
+
+        )
+
+
+        short_total = (
+
+            reversal["short_score"]
+
+            +
+            liquidity["short_score"]
+
+            +
+            dscore["short_score"]
+
+        )
+
+
+
+        print("\nðŸ”¥ FINAL CORE SCORE")
+        print("--------------------------------")
+
+
+        print(
+            "LONG:",
+            long_total,
+            "/115"
+        )
+
+
+        print(
+            "SHORT:",
+            short_total,
+            "/115"
+        )
+
+
+
+    except Exception as e:
+
+        print(
+            "ERROR:",
+            symbol,
+            e
+        )
+
+
+
+print("""
+============================================================
+ðŸ”¥ DEBUG V7.1 FINISHED
+============================================================
+""")
+
+
+============================================================
+FILE: exhaustion.py
+SIZE: 2156 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER AI V2
+# EXHAUSTION ENGINE V2
+# ============================================================
+
+
+def detect_pump_exhaustion(df):
+
+
+    result = {
+
+
+        "side": None,
+
+
+        "score": 0,
+
+
+        "reasons": []
+
+    }
+
+
+
+    if df is None or len(df) < 30:
+
+        return result
+
+
+
+
+    last = df.iloc[-1]
+
+
+    avg_volume = df["volume"].mean()
+
+
+
+    volume_ratio = (
+
+        last["volume"]
+
+        /
+
+        avg_volume
+
+    )
+
+
+
+    price_change = (
+
+        last["close"]
+
+        -
+
+        df["close"].iloc[-20]
+
+    ) / df["close"].iloc[-20] * 100
+
+
+
+
+
+
+    # ========================================================
+    # Volume Climax
+    # ========================================================
+
+
+    if volume_ratio > 3:
+
+
+
+        result["score"] += 10
+
+
+        result["reasons"].append(
+
+            "Volume Climax"
+
+        )
+
+
+
+
+
+
+    # ========================================================
+    # Strong Pump Extension
+    # ========================================================
+
+
+    if price_change > 10:
+
+
+
+        result["side"] = "SHORT"
+
+
+        result["score"] += 15
+
+
+        result["reasons"].append(
+
+            "Price Extension"
+
+        )
+
+
+
+
+
+
+    # ========================================================
+    # Weak Candle After Pump
+    # ========================================================
+
+
+    candle_strength = abs(
+
+        last["close"]
+
+        -
+
+        last["open"]
+
+    )
+
+
+
+    candle_range = (
+
+        last["high"]
+
+        -
+
+        last["low"]
+
+    )
+
+
+
+    if candle_range > 0:
+
+
+
+        body_ratio = (
+
+            candle_strength
+
+            /
+
+            candle_range
+
+        )
+
+
+
+        if body_ratio < 0.3 and price_change > 5:
+
+
+
+            result["side"] = "SHORT"
+
+
+            result["score"] += 10
+
+
+            result["reasons"].append(
+
+                "Momentum Exhaustion"
+
+            )
+
+
+
+
+
+
+    return result
+
+
+============================================================
+FILE: filter.py
+SIZE: 4005 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER AI V6.4
+# SMART MEME FILTER ENGINE
+# SNIPER + WATCHLIST
+# ============================================================
+
+
+def filter_signals(results):
+
+
+    filtered = []
+
+
+    for item in results:
+
+
+        try:
+
+
+            final = item.get(
+                "final",
+                {}
+            )
+
+
+            confirmation = item.get(
+                "confirmation",
+                {}
+            )
+
+
+            probability = final.get(
+                "score",
+                0
+            )
+
+
+            confirm_score = confirmation.get(
+                "score",
+                0
+            )
+
+
+            signal = final.get(
+                "signal",
+                ""
+            )
+
+
+            reasons = final.get(
+                "reason",
+                []
+            )
+
+
+            market_type = item.get(
+                "market_type",
+                ""
+            )
+
+
+            change = item.get(
+                "change",
+                0
+            )
+
+
+            text = " ".join(reasons)
+
+
+
+            # =================================================
+            # MARKET BONUS
+            # =================================================
+
+            bonus = 0
+
+
+
+            # SHORT AFTER PUMP
+
+            if signal == "SHORT":
+
+
+                if market_type == "PUMP":
+
+                    bonus += 10
+
+
+                if change >= 15:
+
+                    bonus += 10
+
+
+                if "Long Crowd Overloaded" in text:
+
+                    bonus += 10
+
+
+                if "OI Falling After Pump" in text:
+
+                    bonus += 10
+
+
+                if "Pump Exhaustion" in text:
+
+                    bonus += 15
+
+
+
+
+            # LONG AFTER DUMP
+
+            elif signal == "LONG":
+
+
+                if market_type == "DUMP":
+
+                    bonus += 10
+
+
+                if change <= -15:
+
+                    bonus += 10
+
+
+                if "Short Crowd Overloaded" in text:
+
+                    bonus += 10
+
+
+                if "OI Falling After Dump" in text:
+
+                    bonus += 10
+
+
+                if "Dump Capitulation" in text:
+
+                    bonus += 15
+
+
+
+
+            # =================================================
+            # FINAL AI SCORE
+            # =================================================
+
+
+            score = (
+
+                probability * 0.65
+
+                +
+
+                confirm_score * 0.20
+
+                +
+
+                bonus * 0.15
+
+            )
+
+
+            score = int(score)
+
+
+
+            if score > 100:
+
+                score = 100
+
+
+
+
+            final["ai_score"] = score
+
+
+
+
+            # =================================================
+            # QUALITY
+            # =================================================
+
+
+            if score >= 75:
+
+
+                status = "ðŸ”¥ SNIPER SETUP"
+
+
+
+            elif score >= 65:
+
+
+                status = "âš¡ HIGH QUALITY"
+
+
+
+            elif score >= 55:
+
+
+                status = "ðŸ‘€ WATCHLIST"
+
+
+
+            else:
+
+
+                status = "EARLY SETUP"
+
+
+
+
+
+            final["ai_status"] = status
+
+
+            item["final"] = final
+
+
+
+
+            # Ø­Ø°Ù ÙÙ‚Ø· Ù…ÙˆØ§Ø±Ø¯ Ø¶Ø¹ÛŒÙ
+
+            if score >= 55:
+
+
+                filtered.append(item)
+
+
+
+        except Exception as e:
+
+
+            print(
+                "FILTER ERROR:",
+                e
+            )
+
+
+
+
+    # Ù…Ø±ØªØ¨ Ø³Ø§Ø²ÛŒ Ø§Ø² Ù‚ÙˆÛŒ ØªØ±ÛŒÙ†
+
+    filtered.sort(
+
+        key=lambda x:
+
+        x.get(
+            "final",
+            {}
+        )
+        .get(
+            "ai_score",
+            0
+        ),
+
+        reverse=True
+
+    )
+
+
+
+    return filtered
+
+
+============================================================
+FILE: history.csv
+SIZE: 83208 bytes
+============================================================
+
+time,symbol,market_type,change,side,probability,confirmation,ai_score,status
+2026-07-17 12:58:55,ESPORTSUSDT,PUMP,58.09,SHORT,75,35,52,ðŸ‘€ WATCHLIST
+2026-07-17 12:58:55,1000XECUSDT,PUMP,20.429,LONG,40,80,52,ðŸ‘€ WATCHLIST
+2026-07-17 12:58:55,MUBARAKUSDT,PUMP,12.583,SHORT,30,85,52,ðŸ‘€ WATCHLIST
+2026-07-17 12:58:55,BULLAUSDT,PUMP,8.863,SHORT,45,65,50,ðŸ‘€ WATCHLIST
+2026-07-17 12:58:55,USUSDT,PUMP,6.526,SHORT,45,65,50,ðŸ‘€ WATCHLIST
+2026-07-17 12:58:55,STXXUSDT,DUMP,-9.995,LONG,45,65,50,ðŸ‘€ WATCHLIST
+2026-07-17 12:58:55,SENTUSDT,PUMP,7.306,LONG,35,80,48,NO TRADE
+2026-07-17 12:58:55,JCTUSDT,DUMP,-10.898,SHORT,30,85,48,NO TRADE
+2026-07-17 12:58:55,CIENUSDT,DUMP,-9.556,SHORT,20,100,48,NO TRADE
+2026-07-17 12:58:55,STBLUSDT,DUMP,-9.569,SHORT,30,85,48,NO TRADE
+2026-07-17 12:58:55,PTBUSDT,PUMP,6.632,SHORT,30,70,46,NO TRADE
+2026-07-17 12:58:55,LUMIAUSDT,PUMP,24.383,SHORT,40,50,44,NO TRADE
+2026-07-17 12:58:55,KAITOUSDT,PUMP,21.285,SHORT,40,50,44,NO TRADE
+2026-07-17 12:58:55,MYXUSDT,PUMP,11.959,SHORT,30,65,44,NO TRADE
+2026-07-17 12:58:55,SNXXUSDT,DUMP,-24.146,LONG,30,65,44,NO TRADE
+2026-07-17 12:58:55,SOXSUSDT,PUMP,20.852,SHORT,25,65,42,NO TRADE
+2026-07-17 12:58:55,GUAUSDT,PUMP,6.681,SHORT,30,65,42,NO TRADE
+2026-07-17 12:58:55,SPORTFUNUSDT,PUMP,5.036,SHORT,30,60,42,NO TRADE
+2026-07-17 12:58:55,ZHIPUUSDT,DUMP,-11.0,SHORT,35,65,42,NO TRADE
+2026-07-17 12:58:55,WDCUSDT,DUMP,-10.438,LONG,15,80,42,NO TRADE
+2026-07-17 12:58:55,MRVLUSDT,DUMP,-10.128,LONG,20,80,42,NO TRADE
+2026-07-17 12:58:55,STARUSDT,PUMP,12.503,SHORT,50,35,40,NO TRADE
+2026-07-17 12:58:55,HOMEUSDT,DUMP,-42.097,LONG,35,50,40,NO TRADE
+2026-07-17 12:58:55,USELESSUSDT,DUMP,-10.887,SHORT,15,80,40,NO TRADE
+2026-07-17 12:58:55,QNTXUSDT,DUMP,-8.667,SHORT,15,85,40,NO TRADE
+2026-07-17 12:58:55,LITUSDT,DUMP,-8.755,SHORT,15,80,40,NO TRADE
+2026-07-17 12:58:55,BANKUSDT,PUMP,27.198,SHORT,60,15,38,NO TRADE
+2026-07-17 12:58:55,OUSDT,PUMP,6.726,SHORT,30,50,38,NO TRADE
+2026-07-17 12:58:55,VELVETUSDT,PUMP,5.973,SHORT,20,65,38,NO TRADE
+2026-07-17 12:58:55,FLOCKUSDT,DUMP,-17.01,LONG,20,65,38,NO TRADE
+2026-07-17 12:58:55,BILLUSDT,DUMP,-14.635,SHORT,30,60,38,NO TRADE
+2026-07-17 12:58:55,CRDOUSDT,DUMP,-10.508,LONG,15,70,38,NO TRADE
+2026-07-17 12:58:55,AKEUSDT,PUMP,32.992,SHORT,30,45,36,NO TRADE
+2026-07-17 12:58:55,BBXUSDT,DUMP,-15.735,LONG,15,65,36,NO TRADE
+2026-07-17 12:58:55,NFLXUSDT,DUMP,-8.999,LONG,15,65,36,NO TRADE
+2026-07-17 12:58:55,INTCUSDT,DUMP,-8.848,SHORT,20,65,36,NO TRADE
+2026-07-17 12:58:55,SKHYNIXUSDT,DUMP,-8.676,LONG,15,65,36,NO TRADE
+2026-07-17 12:58:55,UVXYUSDT,PUMP,9.818,LONG,20,65,34,NO TRADE
+2026-07-17 12:58:55,UBUSDT,PUMP,6.767,SHORT,55,20,34,NO TRADE
+2026-07-17 12:58:55,AVAAIUSDT,PUMP,6.554,SHORT,40,35,34,NO TRADE
+2026-07-17 12:58:55,AXTIUSDT,DUMP,-15.558,LONG,25,50,34,NO TRADE
+2026-07-17 12:58:55,METUSDT,DUMP,-14.414,SHORT,15,65,34,NO TRADE
+2026-07-17 12:58:55,EVAAUSDT,DUMP,-11.855,SHORT,20,60,34,NO TRADE
+2026-07-17 12:58:55,TACUSDT,PUMP,17.876,SHORT,20,45,32,NO TRADE
+2026-07-17 12:58:55,ARXUSDT,PUMP,5.566,SHORT,20,50,32,NO TRADE
+2026-07-17 12:58:55,DYDXUSDT,PUMP,5.39,SHORT,20,50,32,NO TRADE
+2026-07-17 12:58:55,MVLLUSDT,DUMP,-20.428,SHORT,40,30,32,NO TRADE
+2026-07-17 12:58:55,NBISUSDT,DUMP,-13.799,SHORT,40,35,32,NO TRADE
+2026-07-17 12:58:55,RKLBUSDT,DUMP,-12.699,SHORT,30,45,32,NO TRADE
+2026-07-17 12:58:55,SNDKUSDT,DUMP,-12.075,SHORT,30,45,32,NO TRADE
+2026-07-17 12:58:55,HIMSUSDT,DUMP,-11.508,LONG,20,50,32,NO TRADE
+2026-07-17 12:58:55,ASTSUSDT,DUMP,-10.53,SHORT,30,45,32,NO TRADE
+2026-07-17 12:58:55,ALABUSDT,DUMP,-10.439,SHORT,15,65,32,NO TRADE
+2026-07-17 12:58:55,GLWUSDT,DUMP,-10.373,SHORT,15,65,32,NO TRADE
+2026-07-17 12:58:55,TQQQUSDT,DUMP,-9.144,SHORT,30,45,32,NO TRADE
+2026-07-17 12:58:55,RESOLVUSDT,PUMP,11.003,SHORT,20,45,30,NO TRADE
+2026-07-17 12:58:55,TUTUSDT,PUMP,5.208,SHORT,20,45,30,NO TRADE
+2026-07-17 12:58:55,KORUUSDT,DUMP,-20.551,SHORT,20,45,30,NO TRADE
+2026-07-17 12:58:55,SOXLUSDT,DUMP,-19.231,SHORT,20,45,30,NO TRADE
+2026-07-17 12:58:55,IRENUSDT,DUMP,-10.983,LONG,15,50,30,NO TRADE
+2026-07-17 12:58:55,IDOLUSDT,PUMP,8.077,SHORT,30,30,28,NO TRADE
+2026-07-17 12:58:55,INTWUSDT,DUMP,-17.517,SHORT,15,45,28,NO TRADE
+2026-07-17 12:58:55,LABUSDT,DUMP,-12.013,SHORT,35,30,28,NO TRADE
+2026-07-17 12:58:55,SKHYUSDT,DUMP,-10.678,SHORT,20,45,28,NO TRADE
+2026-07-17 12:58:55,BOTUSDT,DUMP,-10.113,SHORT,20,45,28,NO TRADE
+2026-07-17 12:58:55,ROBOUSDT,DUMP,-10.023,SHORT,20,45,28,NO TRADE
+2026-07-17 12:58:55,GPSUSDT,DUMP,-9.707,SHORT,20,45,28,NO TRADE
+2026-07-17 12:58:55,YBUSDT,PUMP,7.528,SHORT,55,0,26,NO TRADE
+2026-07-17 12:58:55,DODOXUSDT,DUMP,-16.929,LONG,40,15,26,NO TRADE
+2026-07-17 12:58:55,MUUUSDT,DUMP,-14.635,SHORT,30,30,26,NO TRADE
+2026-07-17 12:58:55,GWEIUSDT,DUMP,-12.405,SHORT,35,30,26,NO TRADE
+2026-07-17 12:58:55,DRAMUSDT,DUMP,-10.277,SHORT,15,45,26,NO TRADE
+2026-07-17 12:58:55,HOODUSDT,DUMP,-10.031,SHORT,15,45,26,NO TRADE
+2026-07-17 12:58:55,SQQQUSDT,PUMP,9.664,LONG,15,45,24,NO TRADE
+2026-07-17 12:58:55,AAOIUSDT,DUMP,-11.121,SHORT,15,45,24,NO TRADE
+2026-07-17 12:58:55,ORCLUSDT,DUMP,-8.807,SHORT,35,15,22,NO TRADE
+2026-07-17 12:58:55,BEUSDT,DUMP,-12.906,SHORT,20,30,20,NO TRADE
+2026-07-17 12:58:55,USARUSDT,DUMP,-9.496,SHORT,5,45,20,NO TRADE
+2026-07-17 12:58:55,SMCIUSDT,DUMP,-9.49,SHORT,5,45,20,NO TRADE
+2026-07-17 13:05:34,LUMIAUSDT,PUMP,26.134,SHORT,40,85,58,ðŸ‘€ WATCHLIST
+2026-07-17 13:05:34,BULLAUSDT,PUMP,8.244,SHORT,45,80,56,ðŸ‘€ WATCHLIST
+2026-07-17 13:05:34,BLUAIUSDT,DUMP,-15.352,LONG,30,100,56,ðŸ‘€ WATCHLIST
+2026-07-17 13:05:34,KORUUSDT,DUMP,-20.419,SHORT,30,80,48,NO TRADE
+2026-07-17 13:05:34,EVAAUSDT,DUMP,-12.458,SHORT,35,80,48,NO TRADE
+2026-07-17 13:05:34,ZHIPUUSDT,DUMP,-10.95,SHORT,35,80,48,NO TRADE
+2026-07-17 13:05:34,GPSUSDT,DUMP,-9.743,LONG,30,80,48,NO TRADE
+2026-07-17 13:05:34,LITUSDT,DUMP,-9.233,SHORT,30,85,48,NO TRADE
+2026-07-17 13:05:34,STARUSDT,PUMP,12.514,SHORT,50,50,46,NO TRADE
+2026-07-17 13:05:34,SNDKUSDT,DUMP,-11.958,SHORT,30,80,46,NO TRADE
+2026-07-17 13:05:34,REUSDT,DUMP,-8.951,SHORT,15,100,46,NO TRADE
+2026-07-17 13:05:34,SPORTFUNUSDT,PUMP,6.673,SHORT,30,65,44,NO TRADE
+2026-07-17 13:05:34,USUSDT,PUMP,6.591,SHORT,30,65,44,NO TRADE
+2026-07-17 13:05:34,ARXUSDT,PUMP,5.58,SHORT,30,65,44,NO TRADE
+2026-07-17 13:05:34,HOMEUSDT,DUMP,-40.724,LONG,45,45,44,NO TRADE
+2026-07-17 13:05:34,AAOIUSDT,DUMP,-10.673,LONG,15,85,44,NO TRADE
+2026-07-17 13:05:34,STXXUSDT,DUMP,-10.323,LONG,35,65,44,NO TRADE
+2026-07-17 13:05:34,SENTUSDT,PUMP,6.317,LONG,35,65,42,NO TRADE
+2026-07-17 13:05:34,MVLLUSDT,DUMP,-19.992,LONG,30,65,42,NO TRADE
+2026-07-17 13:05:34,JCTUSDT,DUMP,-10.633,SHORT,35,65,42,NO TRADE
+2026-07-17 13:05:34,IRENUSDT,DUMP,-10.519,LONG,30,65,42,NO TRADE
+2026-07-17 13:05:34,WDCUSDT,DUMP,-10.292,LONG,20,80,42,NO TRADE
+2026-07-17 13:05:34,MRVLUSDT,DUMP,-9.906,LONG,20,80,42,NO TRADE
+2026-07-17 13:05:34,BANKUSDT,PUMP,24.46,SHORT,50,35,40,NO TRADE
+2026-07-17 13:05:34,1000XECUSDT,PUMP,18.625,LONG,30,65,40,NO TRADE
+2026-07-17 13:05:34,YBUSDT,PUMP,7.244,SHORT,55,35,40,NO TRADE
+2026-07-17 13:05:34,UBUSDT,PUMP,5.159,SHORT,50,35,40,NO TRADE
+2026-07-17 13:05:34,SNXXUSDT,DUMP,-23.974,SHORT,30,60,40,NO TRADE
+2026-07-17 13:05:34,AKEUSDT,PUMP,32.511,SHORT,30,50,38,NO TRADE
+2026-07-17 13:05:34,ESPORTSUSDT,PUMP,58.986,SHORT,65,15,38,NO TRADE
+2026-07-17 13:05:34,KAITOUSDT,PUMP,19.845,SHORT,30,45,38,NO TRADE
+2026-07-17 13:05:34,MYXUSDT,PUMP,10.249,SHORT,30,50,38,NO TRADE
+2026-07-17 13:05:34,GUAUSDT,PUMP,6.598,SHORT,20,65,38,NO TRADE
+2026-07-17 13:05:34,PTBUSDT,PUMP,5.979,SHORT,30,50,38,NO TRADE
+2026-07-17 13:05:34,INTWUSDT,DUMP,-17.113,SHORT,20,65,38,NO TRADE
+2026-07-17 13:05:34,ALABUSDT,DUMP,-10.208,LONG,15,70,38,NO TRADE
+2026-07-17 13:05:34,SOXSUSDT,PUMP,20.999,SHORT,25,50,36,NO TRADE
+2026-07-17 13:05:34,TACUSDT,PUMP,20.102,SHORT,30,45,36,NO TRADE
+2026-07-17 13:05:34,SOXLUSDT,DUMP,-18.784,SHORT,20,60,36,NO TRADE
+2026-07-17 13:05:34,ROBOUSDT,DUMP,-10.137,SHORT,25,60,36,NO TRADE
+2026-07-17 13:05:34,AVAAIUSDT,PUMP,7.512,SHORT,30,45,34,NO TRADE
+2026-07-17 13:05:34,TUTUSDT,PUMP,5.048,SHORT,20,55,34,NO TRADE
+2026-07-17 13:05:34,RKLBUSDT,DUMP,-12.555,SHORT,20,60,34,NO TRADE
+2026-07-17 13:05:34,DRAMUSDT,DUMP,-10.207,SHORT,20,60,34,NO TRADE
+2026-07-17 13:05:34,NFLXUSDT,DUMP,-9.298,SHORT,20,65,34,NO TRADE
+2026-07-17 13:05:34,RESOLVUSDT,PUMP,12.398,SHORT,40,30,32,NO TRADE
+2026-07-17 13:05:34,OUSDT,PUMP,6.773,SHORT,20,50,32,NO TRADE
+2026-07-17 13:05:34,NBISUSDT,DUMP,-13.834,SHORT,30,45,32,NO TRADE
+2026-07-17 13:05:34,ASTSUSDT,DUMP,-10.487,SHORT,30,45,32,NO TRADE
+2026-07-17 13:05:34,CIENUSDT,DUMP,-9.431,SHORT,15,65,32,NO TRADE
+2026-07-17 13:05:34,QNTXUSDT,DUMP,-9.246,SHORT,15,65,32,NO TRADE
+2026-07-17 13:05:34,TQQQUSDT,DUMP,-9.172,SHORT,30,45,32,NO TRADE
+2026-07-17 13:05:34,MUBARAKUSDT,PUMP,13.173,SHORT,30,30,30,NO TRADE
+2026-07-17 13:05:34,SQQQUSDT,PUMP,9.559,SHORT,15,50,30,NO TRADE
+2026-07-17 13:05:34,VELVETUSDT,PUMP,5.605,SHORT,30,30,30,NO TRADE
+2026-07-17 13:05:34,AXTIUSDT,DUMP,-15.709,LONG,15,50,30,NO TRADE
+2026-07-17 13:05:34,MUUUSDT,DUMP,-14.857,SHORT,25,45,30,NO TRADE
+2026-07-17 13:05:34,BILLUSDT,DUMP,-14.783,SHORT,25,45,30,NO TRADE
+2026-07-17 13:05:34,GWEIUSDT,DUMP,-11.765,SHORT,30,45,30,NO TRADE
+2026-07-17 13:05:34,LABUSDT,DUMP,-11.533,SHORT,40,30,30,NO TRADE
+2026-07-17 13:05:34,USELESSUSDT,DUMP,-10.845,SHORT,20,50,30,NO TRADE
+2026-07-17 13:05:34,USARUSDT,DUMP,-9.38,LONG,15,50,30,NO TRADE
+2026-07-17 13:05:34,CRDOUSDT,DUMP,-10.079,LONG,15,50,30,NO TRADE
+2026-07-17 13:05:34,SKHYUSDT,DUMP,-10.497,SHORT,20,45,28,NO TRADE
+2026-07-17 13:05:34,HOODUSDT,DUMP,-10.124,SHORT,20,45,28,NO TRADE
+2026-07-17 13:05:34,STBLUSDT,DUMP,-9.735,SHORT,20,45,28,NO TRADE
+2026-07-17 13:05:34,SMCIUSDT,DUMP,-9.651,SHORT,5,65,28,NO TRADE
+2026-07-17 13:05:34,IDOLUSDT,PUMP,14.955,SHORT,55,0,26,NO TRADE
+2026-07-17 13:05:34,HEIUSDT,PUMP,6.888,SHORT,40,15,26,NO TRADE
+2026-07-17 13:05:34,DODOXUSDT,DUMP,-18.681,LONG,40,15,26,NO TRADE
+2026-07-17 13:05:34,FLOCKUSDT,DUMP,-17.619,LONG,20,35,26,NO TRADE
+2026-07-17 13:05:34,BOTUSDT,DUMP,-10.297,SHORT,15,45,26,NO TRADE
+2026-07-17 13:05:34,METUSDT,DUMP,-13.569,SHORT,40,15,24,NO TRADE
+2026-07-17 13:05:34,BEUSDT,DUMP,-13.065,SHORT,25,30,22,NO TRADE
+2026-07-17 13:05:34,ORCLUSDT,DUMP,-9.079,SHORT,35,15,22,NO TRADE
+2026-07-17 13:05:34,BBXUSDT,DUMP,-15.545,SHORT,15,30,20,NO TRADE
+2026-07-17 13:05:34,UVXYUSDT,PUMP,9.987,SHORT,15,15,16,NO TRADE
+2026-07-17 13:05:34,HIMSUSDT,DUMP,-11.207,SHORT,5,30,14,NO TRADE
+2026-07-17 13:05:34,GLWUSDT,DUMP,-10.173,SHORT,20,15,14,NO TRADE
+2026-07-17 13:06:58,BULLAUSDT,PUMP,8.421,SHORT,30,100,56,ðŸ‘€ WATCHLIST
+2026-07-17 13:06:58,ZHIPUUSDT,DUMP,-11.075,SHORT,30,100,54,ðŸ‘€ WATCHLIST
+2026-07-17 13:06:58,SOXSUSDT,PUMP,20.708,SHORT,25,85,50,ðŸ‘€ WATCHLIST
+2026-07-17 13:06:58,1000XECUSDT,PUMP,19.188,LONG,35,80,48,NO TRADE
+2026-07-17 13:06:58,MYXUSDT,PUMP,10.151,SHORT,30,80,48,NO TRADE
+2026-07-17 13:06:58,SENTUSDT,PUMP,6.545,LONG,30,80,46,NO TRADE
+2026-07-17 13:06:58,EVAAUSDT,DUMP,-12.572,SHORT,30,80,46,NO TRADE
+2026-07-17 13:06:58,JCTUSDT,DUMP,-10.64,SHORT,30,80,46,NO TRADE
+2026-07-17 13:06:58,QNTXUSDT,DUMP,-9.149,SHORT,15,100,46,NO TRADE
+2026-07-17 13:06:58,ESPORTSUSDT,PUMP,58.322,SHORT,65,30,44,NO TRADE
+2026-07-17 13:06:58,LUMIAUSDT,PUMP,27.889,SHORT,40,50,44,NO TRADE
+2026-07-17 13:06:58,AKEUSDT,PUMP,32.017,SHORT,40,50,44,NO TRADE
+2026-07-17 13:06:58,TACUSDT,PUMP,20.576,SHORT,30,65,44,NO TRADE
+2026-07-17 13:06:58,LABUSDT,DUMP,-11.487,SHORT,25,80,44,NO TRADE
+2026-07-17 13:06:58,KORUUSDT,DUMP,-20.389,SHORT,30,65,42,NO TRADE
+2026-07-17 13:06:58,STXXUSDT,DUMP,-10.323,LONG,30,65,42,NO TRADE
+2026-07-17 13:06:58,STARUSDT,PUMP,6.294,SHORT,25,65,40,NO TRADE
+2026-07-17 13:06:58,WDCUSDT,DUMP,-10.057,LONG,15,80,40,NO TRADE
+2026-07-17 13:06:58,MRVLUSDT,DUMP,-9.586,LONG,15,80,40,NO TRADE
+2026-07-17 13:06:58,LITUSDT,DUMP,-9.266,SHORT,30,65,40,NO TRADE
+2026-07-17 13:06:58,ASTSUSDT,DUMP,-10.309,SHORT,25,65,38,NO TRADE
+2026-07-17 13:06:58,STBLUSDT,DUMP,-9.197,SHORT,40,50,38,NO TRADE
+2026-07-17 13:06:58,REUSDT,DUMP,-8.953,SHORT,15,80,38,NO TRADE
+2026-07-17 13:06:58,IRENUSDT,DUMP,-10.619,LONG,20,65,36,NO TRADE
+2026-07-17 13:06:58,ROBOUSDT,DUMP,-10.198,SHORT,25,60,36,NO TRADE
+2026-07-17 13:06:58,RESOLVUSDT,PUMP,12.186,SHORT,15,60,34,NO TRADE
+2026-07-17 13:06:58,BANKUSDT,PUMP,25.369,SHORT,50,15,32,NO TRADE
+2026-07-17 13:06:58,UVXYUSDT,PUMP,9.9,LONG,15,65,32,NO TRADE
+2026-07-17 13:06:58,DODOXUSDT,DUMP,-18.152,LONG,35,35,32,NO TRADE
+2026-07-17 13:06:58,TUTUSDT,PUMP,5.044,SHORT,15,50,30,NO TRADE
+2026-07-17 13:06:58,PTBUSDT,PUMP,5.849,SHORT,15,50,30,NO TRADE
+2026-07-17 13:06:58,HOMEUSDT,DUMP,-40.59,LONG,30,30,30,NO TRADE
+2026-07-17 13:06:58,FLOCKUSDT,DUMP,-17.268,LONG,15,50,30,NO TRADE
+2026-07-17 13:06:58,BILLUSDT,DUMP,-14.33,SHORT,25,45,30,NO TRADE
+2026-07-17 13:06:58,RKLBUSDT,DUMP,-12.371,SHORT,25,45,30,NO TRADE
+2026-07-17 13:06:58,SNDKUSDT,DUMP,-11.63,SHORT,25,45,30,NO TRADE
+2026-07-17 13:06:58,TQQQUSDT,DUMP,-8.971,SHORT,25,45,30,NO TRADE
+2026-07-17 13:06:58,MUBARAKUSDT,PUMP,13.173,SHORT,15,45,28,NO TRADE
+2026-07-17 13:06:58,SQQQUSDT,PUMP,9.437,SHORT,0,65,28,NO TRADE
+2026-07-17 13:06:58,SNXXUSDT,DUMP,-23.488,SHORT,15,45,28,NO TRADE
+2026-07-17 13:06:58,SOXLUSDT,DUMP,-18.042,SHORT,15,45,28,NO TRADE
+2026-07-17 13:06:58,INTWUSDT,DUMP,-16.946,SHORT,15,45,28,NO TRADE
+2026-07-17 13:06:58,GPSUSDT,DUMP,-9.879,SHORT,15,50,28,NO TRADE
+2026-07-17 13:06:58,ARXUSDT,PUMP,5.705,LONG,20,45,26,NO TRADE
+2026-07-17 13:06:58,MVLLUSDT,DUMP,-19.568,SHORT,25,30,26,NO TRADE
+2026-07-17 13:06:58,MUUUSDT,DUMP,-14.674,SHORT,15,45,26,NO TRADE
+2026-07-17 13:06:58,METUSDT,DUMP,-13.329,SHORT,45,15,26,NO TRADE
+2026-07-17 13:06:58,USELESSUSDT,DUMP,-10.648,SHORT,15,45,26,NO TRADE
+2026-07-17 13:06:58,AAOIUSDT,DUMP,-10.551,SHORT,0,65,26,NO TRADE
+2026-07-17 13:06:58,SKHYUSDT,DUMP,-10.37,SHORT,15,45,26,NO TRADE
+2026-07-17 13:06:58,BOTUSDT,DUMP,-10.239,SHORT,15,45,26,NO TRADE
+2026-07-17 13:06:58,HOODUSDT,DUMP,-10.019,SHORT,15,45,26,NO TRADE
+2026-07-17 13:06:58,DRAMUSDT,DUMP,-9.958,SHORT,15,45,26,NO TRADE
+2026-07-17 13:06:58,HOLOUSDT,DUMP,-8.935,SHORT,15,45,26,NO TRADE
+2026-07-17 13:06:58,KAITOUSDT,PUMP,19.88,SHORT,15,30,24,NO TRADE
+2026-07-17 13:06:58,IDOLUSDT,PUMP,13.992,SHORT,35,15,24,NO TRADE
+2026-07-17 13:06:58,HEIUSDT,PUMP,8.009,SHORT,35,15,24,NO TRADE
+2026-07-17 13:06:58,YBUSDT,PUMP,7.352,SHORT,35,15,24,NO TRADE
+2026-07-17 13:06:58,AVAAIUSDT,PUMP,7.093,SHORT,35,15,24,NO TRADE
+2026-07-17 13:06:58,AXTIUSDT,DUMP,-15.454,SHORT,10,45,24,NO TRADE
+2026-07-17 13:06:58,BBXUSDT,DUMP,-15.545,SHORT,10,45,24,NO TRADE
+2026-07-17 13:06:58,HIMSUSDT,DUMP,-11.418,SHORT,0,60,24,NO TRADE
+2026-07-17 13:06:58,OUSDT,PUMP,6.756,SHORT,15,30,22,NO TRADE
+2026-07-17 13:06:58,SPORTFUNUSDT,PUMP,6.575,SHORT,15,30,22,NO TRADE
+2026-07-17 13:06:58,GUAUSDT,PUMP,6.473,SHORT,15,30,22,NO TRADE
+2026-07-17 13:06:58,VELVETUSDT,PUMP,5.912,SHORT,15,30,22,NO TRADE
+2026-07-17 13:06:58,NBISUSDT,DUMP,-13.605,SHORT,35,15,22,NO TRADE
+2026-07-17 13:06:58,CRDOUSDT,DUMP,-9.98,SHORT,10,45,22,NO TRADE
+2026-07-17 13:06:58,GLWUSDT,DUMP,-10.076,SHORT,20,35,22,NO TRADE
+2026-07-17 13:06:58,NFLXUSDT,DUMP,-9.257,SHORT,5,50,22,NO TRADE
+2026-07-17 13:06:58,BLUAIUSDT,DUMP,-14.207,SHORT,15,30,20,NO TRADE
+2026-07-17 13:06:58,GWEIUSDT,DUMP,-12.02,SHORT,30,15,18,NO TRADE
+2026-07-17 13:06:58,ALABUSDT,DUMP,-9.994,SHORT,0,45,18,NO TRADE
+2026-07-17 13:06:58,CIENUSDT,DUMP,-9.433,SHORT,0,45,18,NO TRADE
+2026-07-17 13:06:58,SMCIUSDT,DUMP,-9.651,SHORT,0,45,18,NO TRADE
+2026-07-17 13:06:58,USARUSDT,DUMP,-9.17,SHORT,0,45,18,NO TRADE
+2026-07-17 13:06:58,BEUSDT,DUMP,-12.996,SHORT,20,15,14,NO TRADE
+2026-07-17 13:21:48,1000XECUSDT,PUMP,23.536,LONG,30,100,56,ðŸ‘€ WATCHLIST
+2026-07-17 13:21:48,SENTUSDT,PUMP,6.474,LONG,30,100,54,ðŸ‘€ WATCHLIST
+2026-07-17 13:21:48,MAGMAUSDT,DUMP,-9.041,SHORT,30,100,54,ðŸ‘€ WATCHLIST
+2026-07-17 13:21:48,MYXUSDT,PUMP,10.217,SHORT,30,80,48,NO TRADE
+2026-07-17 13:21:48,BULLAUSDT,PUMP,10.037,SHORT,30,80,48,NO TRADE
+2026-07-17 13:21:48,REUSDT,DUMP,-9.725,SHORT,20,100,48,NO TRADE
+2026-07-17 13:21:48,COLLECTUSDT,DUMP,-9.625,SHORT,30,85,48,NO TRADE
+2026-07-17 13:21:48,MRVLUSDT,DUMP,-9.215,LONG,30,80,48,NO TRADE
+2026-07-17 13:21:48,ENSUSDT,PUMP,5.881,LONG,30,80,46,NO TRADE
+2026-07-17 13:21:48,MUBARAKUSDT,PUMP,12.925,SHORT,15,85,44,NO TRADE
+2026-07-17 13:21:48,BOTUSDT,DUMP,-9.521,SHORT,25,80,44,NO TRADE
+2026-07-17 13:21:48,LUMIAUSDT,PUMP,28.178,SHORT,25,65,42,NO TRADE
+2026-07-17 13:21:48,JCTUSDT,DUMP,-11.35,SHORT,30,65,40,NO TRADE
+2026-07-17 13:21:48,EVAAUSDT,DUMP,-10.961,SHORT,30,65,40,NO TRADE
+2026-07-17 13:21:48,ZHIPUUSDT,DUMP,-10.855,SHORT,30,65,40,NO TRADE
+2026-07-17 13:21:48,IRENUSDT,DUMP,-10.018,LONG,15,80,40,NO TRADE
+2026-07-17 13:21:48,ALABUSDT,DUMP,-9.372,LONG,15,80,40,NO TRADE
+2026-07-17 13:21:48,WDCUSDT,DUMP,-9.118,LONG,15,80,40,NO TRADE
+2026-07-17 13:21:48,LITUSDT,DUMP,-9.018,SHORT,30,65,40,NO TRADE
+2026-07-17 13:21:48,CLOUSDT,DUMP,-8.66,SHORT,30,65,40,NO TRADE
+2026-07-17 13:21:48,UVXYUSDT,PUMP,9.974,LONG,15,80,38,NO TRADE
+2026-07-17 13:21:48,QNTXUSDT,DUMP,-9.267,SHORT,15,80,38,NO TRADE
+2026-07-17 13:21:48,HOMEUSDT,DUMP,-41.324,LONG,30,45,36,NO TRADE
+2026-07-17 13:21:48,ROBOUSDT,DUMP,-9.37,SHORT,35,50,36,NO TRADE
+2026-07-17 13:21:48,ESPORTSUSDT,PUMP,58.793,SHORT,45,30,34,NO TRADE
+2026-07-17 13:21:48,FLOCKUSDT,DUMP,-19.186,SHORT,15,65,34,NO TRADE
+2026-07-17 13:21:48,METUSDT,DUMP,-13.78,SHORT,15,65,34,NO TRADE
+2026-07-17 13:21:48,IDOLUSDT,PUMP,12.928,SHORT,35,35,32,NO TRADE
+2026-07-17 13:21:48,TACUSDT,PUMP,18.109,SHORT,35,30,32,NO TRADE
+2026-07-17 13:21:48,RESOLVUSDT,PUMP,12.583,SHORT,25,45,32,NO TRADE
+2026-07-17 13:21:48,OUSDT,PUMP,6.957,SHORT,25,45,32,NO TRADE
+2026-07-17 13:21:48,HEIUSDT,PUMP,6.522,SHORT,25,45,32,NO TRADE
+2026-07-17 13:21:48,KORUUSDT,DUMP,-18.609,SHORT,25,45,32,NO TRADE
+2026-07-17 13:21:48,SOXLUSDT,DUMP,-17.192,SHORT,25,45,32,NO TRADE
+2026-07-17 13:21:48,GWEIUSDT,DUMP,-13.144,SHORT,15,65,32,NO TRADE
+2026-07-17 13:21:48,INTWUSDT,DUMP,-15.82,SHORT,25,45,32,NO TRADE
+2026-07-17 13:21:48,USARUSDT,DUMP,-9.064,SHORT,30,45,32,NO TRADE
+2026-07-17 13:21:48,BANKUSDT,PUMP,25.522,SHORT,45,15,30,NO TRADE
+2026-07-17 13:21:48,SOXSUSDT,PUMP,18.332,LONG,25,45,30,NO TRADE
+2026-07-17 13:21:48,AVAAIUSDT,PUMP,8.382,SHORT,35,30,30,NO TRADE
+2026-07-17 13:21:48,GUAUSDT,PUMP,7.137,SHORT,35,30,30,NO TRADE
+2026-07-17 13:21:48,ARXUSDT,PUMP,6.14,SHORT,15,50,30,NO TRADE
+2026-07-17 13:21:48,DODOXUSDT,DUMP,-19.016,LONG,35,30,30,NO TRADE
+2026-07-17 13:21:48,AXTIUSDT,DUMP,-15.402,SHORT,10,60,30,NO TRADE
+2026-07-17 13:21:48,HOODUSDT,DUMP,-9.923,SHORT,25,45,30,NO TRADE
+2026-07-17 13:21:48,AKEUSDT,PUMP,39.103,SHORT,25,30,28,NO TRADE
+2026-07-17 13:21:48,KAITOUSDT,PUMP,20.908,SHORT,25,30,28,NO TRADE
+2026-07-17 13:21:48,TRUTHUSDT,PUMP,5.162,SHORT,15,45,28,NO TRADE
+2026-07-17 13:21:48,RKLBUSDT,DUMP,-12.386,SHORT,35,30,28,NO TRADE
+2026-07-17 13:21:48,NFLXUSDT,DUMP,-9.245,SHORT,5,65,28,NO TRADE
+2026-07-17 13:21:48,SKHYUSDT,DUMP,-9.14,SHORT,35,30,28,NO TRADE
+2026-07-17 13:21:48,YBUSDT,PUMP,7.087,SHORT,25,30,26,NO TRADE
+2026-07-17 13:21:48,ONEUSDT,PUMP,5.076,SHORT,25,30,26,NO TRADE
+2026-07-17 13:21:48,MVLLUSDT,DUMP,-18.727,SHORT,25,30,26,NO TRADE
+2026-07-17 13:21:48,USELESSUSDT,DUMP,-10.666,SHORT,15,45,26,NO TRADE
+2026-07-17 13:21:48,GPSUSDT,DUMP,-9.959,SHORT,15,45,26,NO TRADE
+2026-07-17 13:21:48,SPORTFUNUSDT,PUMP,8.115,SHORT,35,15,24,NO TRADE
+2026-07-17 13:21:48,SNXXUSDT,DUMP,-22.04,SHORT,35,15,24,NO TRADE
+2026-07-17 13:21:48,BBXUSDT,DUMP,-15.814,SHORT,10,45,24,NO TRADE
+2026-07-17 13:21:48,ASTSUSDT,DUMP,-10.812,SHORT,25,30,24,NO TRADE
+2026-07-17 13:21:48,LABUSDT,DUMP,-10.438,SHORT,25,30,24,NO TRADE
+2026-07-17 13:21:48,ORCLUSDT,DUMP,-9.09,SHORT,25,30,24,NO TRADE
+2026-07-17 13:21:48,SQQQUSDT,PUMP,8.733,LONG,10,45,22,NO TRADE
+2026-07-17 13:21:48,STARUSDT,PUMP,8.026,SHORT,15,30,22,NO TRADE
+2026-07-17 13:21:48,PTBUSDT,PUMP,6.694,SHORT,15,30,22,NO TRADE
+2026-07-17 13:21:48,VELVETUSDT,PUMP,6.64,SHORT,15,30,22,NO TRADE
+2026-07-17 13:21:48,DYDXUSDT,PUMP,5.037,SHORT,15,30,22,NO TRADE
+2026-07-17 13:21:48,NBISUSDT,DUMP,-13.402,SHORT,35,15,22,NO TRADE
+2026-07-17 13:21:48,BILLUSDT,DUMP,-12.883,SHORT,35,15,22,NO TRADE
+2026-07-17 13:21:48,MUUUSDT,DUMP,-12.123,SHORT,35,15,22,NO TRADE
+2026-07-17 13:21:48,SNDKUSDT,DUMP,-10.662,SHORT,35,15,22,NO TRADE
+2026-07-17 13:21:48,SMCIUSDT,DUMP,-9.501,SHORT,10,45,22,NO TRADE
+2026-07-17 13:21:48,HOLOUSDT,DUMP,-9.215,SHORT,35,15,22,NO TRADE
+2026-07-17 13:21:48,DRAMUSDT,DUMP,-8.905,SHORT,35,15,22,NO TRADE
+2026-07-17 13:21:48,HIMSUSDT,DUMP,-11.459,SHORT,20,30,20,NO TRADE
+2026-07-17 13:21:48,CRDOUSDT,DUMP,-9.52,SHORT,30,15,18,NO TRADE
+2026-07-17 13:21:48,GLWUSDT,DUMP,-9.442,SHORT,25,15,16,NO TRADE
+2026-07-17 13:21:48,BEUSDT,DUMP,-12.594,SHORT,20,15,14,NO TRADE
+2026-07-17 13:21:48,STXXUSDT,DUMP,-9.939,SHORT,20,15,14,NO TRADE
+2026-07-17 13:21:48,AAOIUSDT,DUMP,-9.757,SHORT,20,15,14,NO TRADE
+2026-07-17 13:38:39,RESOLVUSDT,PUMP,10.338,SHORT,45,100,64,âš¡ HIGH QUALITY
+2026-07-17 13:38:39,LUMIAUSDT,PUMP,27.518,SHORT,45,80,56,ðŸ‘€ WATCHLIST
+2026-07-17 13:38:39,MYXUSDT,PUMP,11.666,SHORT,45,80,56,ðŸ‘€ WATCHLIST
+2026-07-17 13:38:39,LABUSDT,DUMP,-12.454,LONG,30,100,56,ðŸ‘€ WATCHLIST
+2026-07-17 13:38:39,COLLECTUSDT,DUMP,-10.343,SHORT,35,100,56,ðŸ‘€ WATCHLIST
+2026-07-17 13:38:39,STXXUSDT,DUMP,-8.589,LONG,30,100,56,ðŸ‘€ WATCHLIST
+2026-07-17 13:38:39,MAGMAUSDT,DUMP,-7.714,SHORT,30,100,54,ðŸ‘€ WATCHLIST
+2026-07-17 13:38:39,1000XECUSDT,PUMP,20.933,LONG,35,85,52,ðŸ‘€ WATCHLIST
+2026-07-17 13:38:39,AKEUSDT,PUMP,50.218,SHORT,55,50,48,NO TRADE
+2026-07-17 13:38:39,NBISUSDT,DUMP,-13.229,LONG,30,80,48,NO TRADE
+2026-07-17 13:38:39,LITUSDT,DUMP,-9.002,SHORT,30,85,48,NO TRADE
+2026-07-17 13:38:39,IRENUSDT,DUMP,-8.95,LONG,30,80,48,NO TRADE
+2026-07-17 13:38:39,ORCLUSDT,DUMP,-9.219,LONG,30,80,48,NO TRADE
+2026-07-17 13:38:39,ALABUSDT,DUMP,-8.274,LONG,30,80,48,NO TRADE
+2026-07-17 13:38:39,MRVLUSDT,DUMP,-8.131,LONG,30,80,48,NO TRADE
+2026-07-17 13:38:39,ESPORTSUSDT,PUMP,60.116,SHORT,50,50,46,NO TRADE
+2026-07-17 13:38:39,TACUSDT,PUMP,18.257,SHORT,30,65,46,NO TRADE
+2026-07-17 13:38:39,BOTUSDT,DUMP,-11.263,SHORT,45,65,46,NO TRADE
+2026-07-17 13:38:39,KAITOUSDT,PUMP,22.005,SHORT,30,65,44,NO TRADE
+2026-07-17 13:38:39,MUBARAKUSDT,PUMP,11.037,SHORT,30,65,44,NO TRADE
+2026-07-17 13:38:39,STARUSDT,PUMP,5.783,SHORT,30,65,44,NO TRADE
+2026-07-17 13:38:39,GUAUSDT,PUMP,5.258,SHORT,30,65,44,NO TRADE
+2026-07-17 13:38:39,FLOCKUSDT,DUMP,-15.576,LONG,30,65,44,NO TRADE
+2026-07-17 13:38:39,ENSUSDT,PUMP,7.785,LONG,35,65,42,NO TRADE
+2026-07-17 13:38:39,SENTUSDT,PUMP,7.083,LONG,35,65,42,NO TRADE
+2026-07-17 13:38:39,TUSDT,PUMP,5.697,LONG,15,85,42,NO TRADE
+2026-07-17 13:38:39,BBXUSDT,DUMP,-15.246,LONG,20,80,42,NO TRADE
+2026-07-17 13:38:39,AXTIUSDT,DUMP,-14.867,LONG,20,80,42,NO TRADE
+2026-07-17 13:38:39,HOLOUSDT,DUMP,-9.383,LONG,30,65,42,NO TRADE
+2026-07-17 13:38:39,HYPEUSDT,DUMP,-8.15,LONG,30,65,42,NO TRADE
+2026-07-17 13:38:39,SPORTFUNUSDT,PUMP,9.194,SHORT,65,20,40,NO TRADE
+2026-07-17 13:38:39,HOMEUSDT,DUMP,-40.763,LONG,35,50,40,NO TRADE
+2026-07-17 13:38:39,USARUSDT,DUMP,-8.885,SHORT,30,65,40,NO TRADE
+2026-07-17 13:38:39,NFLXUSDT,DUMP,-9.649,SHORT,15,85,40,NO TRADE
+2026-07-17 13:38:39,BANKUSDT,PUMP,33.144,SHORT,75,0,38,NO TRADE
+2026-07-17 13:38:39,SOXSUSDT,PUMP,15.391,LONG,25,65,38,NO TRADE
+2026-07-17 13:38:39,PTBUSDT,PUMP,6.516,SHORT,30,50,38,NO TRADE
+2026-07-17 13:38:39,YBUSDT,PUMP,5.232,SHORT,30,50,38,NO TRADE
+2026-07-17 13:38:39,DODOXUSDT,DUMP,-16.763,LONG,30,50,38,NO TRADE
+2026-07-17 13:38:39,GWEIUSDT,DUMP,-11.598,LONG,20,65,38,NO TRADE
+2026-07-17 13:38:39,IDOLUSDT,PUMP,13.402,SHORT,35,45,36,NO TRADE
+2026-07-17 13:38:39,UVXYUSDT,PUMP,9.241,SHORT,15,65,36,NO TRADE
+2026-07-17 13:38:39,TRUTHUSDT,PUMP,5.8,SHORT,30,50,36,NO TRADE
+2026-07-17 13:38:39,ONEUSDT,PUMP,5.08,SHORT,30,45,36,NO TRADE
+2026-07-17 13:38:39,ZHIPUUSDT,DUMP,-10.553,SHORT,35,50,36,NO TRADE
+2026-07-17 13:38:39,GPSUSDT,DUMP,-10.232,SHORT,20,65,36,NO TRADE
+2026-07-17 13:38:39,ASTSUSDT,DUMP,-8.434,SHORT,40,45,36,NO TRADE
+2026-07-17 13:38:39,QNTXUSDT,DUMP,-8.424,LONG,15,65,36,NO TRADE
+2026-07-17 13:38:39,HEIUSDT,PUMP,7.129,SHORT,30,45,34,NO TRADE
+2026-07-17 13:38:39,REUSDT,DUMP,-11.402,LONG,30,45,34,NO TRADE
+2026-07-17 13:38:39,EVAAUSDT,DUMP,-10.562,SHORT,15,65,34,NO TRADE
+2026-07-17 13:38:39,USELESSUSDT,DUMP,-9.509,SHORT,35,45,34,NO TRADE
+2026-07-17 13:38:39,ROBOUSDT,DUMP,-9.315,SHORT,15,65,34,NO TRADE
+2026-07-17 13:38:39,STBLUSDT,DUMP,-8.307,SHORT,35,45,34,NO TRADE
+2026-07-17 13:38:39,OUSDT,PUMP,7.548,SHORT,50,15,32,NO TRADE
+2026-07-17 13:38:39,ARXUSDT,PUMP,6.567,SHORT,20,50,32,NO TRADE
+2026-07-17 13:38:39,UBUSDT,PUMP,5.092,SHORT,35,35,32,NO TRADE
+2026-07-17 13:38:39,MVLLUSDT,DUMP,-16.721,SHORT,40,30,32,NO TRADE
+2026-07-17 13:38:39,SOXLUSDT,DUMP,-15.207,SHORT,25,45,32,NO TRADE
+2026-07-17 13:38:39,HIMSUSDT,DUMP,-11.507,SHORT,15,65,32,NO TRADE
+2026-07-17 13:38:39,JCTUSDT,DUMP,-11.511,SHORT,15,60,32,NO TRADE
+2026-07-17 13:38:39,COHRUSDT,DUMP,-7.917,SHORT,25,50,32,NO TRADE
+2026-07-17 13:38:39,TQQQUSDT,DUMP,-7.661,SHORT,30,45,32,NO TRADE
+2026-07-17 13:38:39,BULLAUSDT,PUMP,12.855,SHORT,20,45,30,NO TRADE
+2026-07-17 13:38:39,KORUUSDT,DUMP,-15.146,SHORT,35,30,30,NO TRADE
+2026-07-17 13:38:39,AAOIUSDT,DUMP,-8.244,SHORT,25,50,30,NO TRADE
+2026-07-17 13:38:39,CRDOUSDT,DUMP,-8.197,SHORT,35,35,28,NO TRADE
+2026-07-17 13:38:39,BLUAIUSDT,DUMP,-8.06,SHORT,15,50,28,NO TRADE
+2026-07-17 13:38:39,AVAAIUSDT,PUMP,9.656,SHORT,40,15,26,NO TRADE
+2026-07-17 13:38:39,METUSDT,DUMP,-13.63,SHORT,15,45,26,NO TRADE
+2026-07-17 13:38:39,RKLBUSDT,DUMP,-11.043,SHORT,45,15,26,NO TRADE
+2026-07-17 13:38:39,VELVETUSDT,PUMP,12.065,SHORT,50,0,24,NO TRADE
+2026-07-17 13:38:39,SNXXUSDT,DUMP,-15.927,SHORT,50,0,24,NO TRADE
+2026-07-17 13:38:39,HOODUSDT,DUMP,-9.402,SHORT,40,15,24,NO TRADE
+2026-07-17 13:38:39,TAGUSDT,PUMP,5.024,SHORT,15,30,22,NO TRADE
+2026-07-17 13:38:39,BILLUSDT,DUMP,-11.621,SHORT,35,15,22,NO TRADE
+2026-07-17 13:38:39,SNDKUSDT,DUMP,-7.656,SHORT,50,0,22,NO TRADE
+2026-07-17 13:38:39,CAPUSDT,PUMP,5.448,SHORT,40,0,20,NO TRADE
+2026-07-17 13:38:39,INTWUSDT,DUMP,-14.629,SHORT,15,30,20,NO TRADE
+2026-07-17 13:38:39,SQQQUSDT,PUMP,7.95,LONG,15,30,18,NO TRADE
+2026-07-17 13:38:39,BEUSDT,DUMP,-10.787,SHORT,30,15,18,NO TRADE
+2026-07-17 13:38:39,SMCIUSDT,DUMP,-8.876,SHORT,25,15,16,NO TRADE
+2026-07-17 13:38:39,GLWUSDT,DUMP,-8.671,SHORT,25,15,16,NO TRADE
+2026-07-17 14:12:49,HYPEUSDT,DUMP,-8.176,LONG,45,85,58,ðŸ‘€ WATCHLIST
+2026-07-17 14:12:49,LUMIAUSDT,PUMP,23.153,SHORT,55,65,56,ðŸ‘€ WATCHLIST
+2026-07-17 14:12:49,MUBARAKUSDT,PUMP,8.526,SHORT,45,80,56,ðŸ‘€ WATCHLIST
+2026-07-17 14:12:49,SQQQUSDT,PUMP,6.958,SHORT,30,100,56,ðŸ‘€ WATCHLIST
+2026-07-17 14:12:49,é¾™è™¾USDT,DUMP,-7.648,SHORT,30,100,54,ðŸ‘€ WATCHLIST
+2026-07-17 14:12:49,1000XECUSDT,PUMP,24.036,LONG,35,85,52,ðŸ‘€ WATCHLIST
+2026-07-17 14:12:49,TACUSDT,PUMP,13.586,SHORT,45,65,50,ðŸ‘€ WATCHLIST
+2026-07-17 14:12:49,BILLUSDT,DUMP,-12.003,LONG,45,65,50,ðŸ‘€ WATCHLIST
+2026-07-17 14:12:49,AXTIUSDT,DUMP,-13.089,LONG,30,85,50,ðŸ‘€ WATCHLIST
+2026-07-17 14:12:49,BEUSDT,DUMP,-9.711,LONG,30,85,50,ðŸ‘€ WATCHLIST
+2026-07-17 14:12:49,SENTUSDT,PUMP,11.23,LONG,50,65,48,NO TRADE
+2026-07-17 14:12:49,HOMEUSDT,DUMP,-34.732,LONG,35,70,48,NO TRADE
+2026-07-17 14:12:49,FLOCKUSDT,DUMP,-13.596,SHORT,20,100,48,NO TRADE
+2026-07-17 14:12:49,BLUAIUSDT,DUMP,-8.999,LONG,30,80,48,NO TRADE
+2026-07-17 14:12:49,LITUSDT,DUMP,-7.178,LONG,30,80,48,NO TRADE
+2026-07-17 14:12:49,ESPORTSUSDT,PUMP,67.037,SHORT,50,50,46,NO TRADE
+2026-07-17 14:12:49,HEIUSDT,PUMP,5.727,SHORT,30,65,44,NO TRADE
+2026-07-17 14:12:49,BANKUSDT,PUMP,31.372,SHORT,40,50,42,NO TRADE
+2026-07-17 14:12:49,AKEUSDT,PUMP,34.708,SHORT,40,45,42,NO TRADE
+2026-07-17 14:12:49,VELVETUSDT,PUMP,9.737,SHORT,40,50,42,NO TRADE
+2026-07-17 14:12:49,DODOXUSDT,DUMP,-16.568,SHORT,20,80,42,NO TRADE
+2026-07-17 14:12:49,MVLLUSDT,DUMP,-13.562,LONG,30,65,42,NO TRADE
+2026-07-17 14:12:49,BBXUSDT,DUMP,-13.645,LONG,30,65,42,NO TRADE
+2026-07-17 14:12:49,EVAAUSDT,DUMP,-12.314,SHORT,20,80,42,NO TRADE
+2026-07-17 14:12:49,HIMSUSDT,DUMP,-10.823,LONG,30,65,42,NO TRADE
+2026-07-17 14:12:49,NBISUSDT,DUMP,-10.299,LONG,30,65,42,NO TRADE
+2026-07-17 14:12:49,AVAAIUSDT,PUMP,13.576,SHORT,40,50,40,NO TRADE
+2026-07-17 14:12:49,REUSDT,DUMP,-11.298,SHORT,20,80,40,NO TRADE
+2026-07-17 14:12:49,SAFEUSDT,DUMP,-7.222,SHORT,30,65,40,NO TRADE
+2026-07-17 14:12:49,BULLAUSDT,PUMP,13.44,SHORT,50,30,38,NO TRADE
+2026-07-17 14:12:49,PTBUSDT,PUMP,7.831,SHORT,30,50,38,NO TRADE
+2026-07-17 14:12:49,SPORTFUNUSDT,PUMP,7.297,SHORT,30,50,38,NO TRADE
+2026-07-17 14:12:49,CAPUSDT,PUMP,5.596,SHORT,30,50,38,NO TRADE
+2026-07-17 14:12:49,YBUSDT,PUMP,5.577,SHORT,30,50,38,NO TRADE
+2026-07-17 14:12:49,STABLEUSDT,DUMP,-7.549,SHORT,15,80,38,NO TRADE
+2026-07-17 14:12:49,UVXYUSDT,PUMP,7.809,SHORT,15,65,36,NO TRADE
+2026-07-17 14:12:49,ONEUSDT,PUMP,5.694,SHORT,30,45,36,NO TRADE
+2026-07-17 14:12:49,ENSUSDT,PUMP,5.442,SHORT,15,65,36,NO TRADE
+2026-07-17 14:12:49,KORUUSDT,DUMP,-11.365,SHORT,35,50,36,NO TRADE
+2026-07-17 14:12:49,RKLBUSDT,DUMP,-9.611,SHORT,35,50,36,NO TRADE
+2026-07-17 14:12:49,HOODUSDT,DUMP,-9.252,SHORT,35,50,36,NO TRADE
+2026-07-17 14:12:49,IRENUSDT,DUMP,-7.924,LONG,20,65,36,NO TRADE
+2026-07-17 14:12:49,ZHIPUUSDT,DUMP,-9.088,SHORT,40,45,36,NO TRADE
+2026-07-17 14:12:49,CRDOUSDT,DUMP,-7.349,LONG,20,65,36,NO TRADE
+2026-07-17 14:12:49,AIAUSDT,DUMP,-7.182,SHORT,15,70,36,NO TRADE
+2026-07-17 14:12:49,1000BONKUSDT,DUMP,-7.462,LONG,15,65,36,NO TRADE
+2026-07-17 14:12:49,KAITOUSDT,PUMP,24.989,SHORT,40,30,34,NO TRADE
+2026-07-17 14:12:49,UBUSDT,PUMP,10.282,SHORT,40,35,34,NO TRADE
+2026-07-17 14:12:49,GWEIUSDT,DUMP,-13.695,LONG,40,30,34,NO TRADE
+2026-07-17 14:12:49,NFLXUSDT,DUMP,-10.371,SHORT,20,65,34,NO TRADE
+2026-07-17 14:12:49,STBLUSDT,DUMP,-7.641,SHORT,50,30,34,NO TRADE
+2026-07-17 14:12:49,MYXUSDT,PUMP,11.21,SHORT,40,30,32,NO TRADE
+2026-07-17 14:12:49,ARXUSDT,PUMP,8.417,SHORT,50,15,32,NO TRADE
+2026-07-17 14:12:49,GUAUSDT,PUMP,5.185,SHORT,20,50,32,NO TRADE
+2026-07-17 14:12:49,JCTUSDT,DUMP,-10.43,SHORT,30,45,32,NO TRADE
+2026-07-17 14:12:49,ASTSUSDT,DUMP,-8.492,SHORT,30,45,32,NO TRADE
+2026-07-17 14:12:49,SOXSUSDT,PUMP,13.061,LONG,35,35,30,NO TRADE
+2026-07-17 14:12:49,IDOLUSDT,PUMP,10.166,SHORT,30,30,30,NO TRADE
+2026-07-17 14:12:49,OUSDT,PUMP,8.434,SHORT,30,30,30,NO TRADE
+2026-07-17 14:12:49,STARUSDT,PUMP,7.722,SHORT,20,45,30,NO TRADE
+2026-07-17 14:12:49,SNXXUSDT,DUMP,-12.388,SHORT,35,35,30,NO TRADE
+2026-07-17 14:12:49,SOXLUSDT,DUMP,-12.239,SHORT,35,35,30,NO TRADE
+2026-07-17 14:12:49,METUSDT,DUMP,-13.243,SHORT,25,45,30,NO TRADE
+2026-07-17 14:12:49,USELESSUSDT,DUMP,-9.944,SHORT,35,35,30,NO TRADE
+2026-07-17 14:12:49,MAGMAUSDT,DUMP,-9.929,LONG,35,30,30,NO TRADE
+2026-07-17 14:12:49,ROBOUSDT,DUMP,-8.762,SHORT,20,50,30,NO TRADE
+2026-07-17 14:12:49,GOOGLUSDT,DUMP,-7.223,SHORT,10,65,30,NO TRADE
+2026-07-17 14:12:49,TOWNSUSDT,PUMP,5.353,SHORT,15,45,28,NO TRADE
+2026-07-17 14:12:49,ORCLUSDT,DUMP,-8.322,SHORT,20,45,28,NO TRADE
+2026-07-17 14:12:49,FARTCOINUSDT,DUMP,-7.517,SHORT,15,50,28,NO TRADE
+2026-07-17 14:12:49,BOTUSDT,DUMP,-11.195,SHORT,15,45,26,NO TRADE
+2026-07-17 14:12:49,HOLOUSDT,DUMP,-7.241,SHORT,30,30,26,NO TRADE
+2026-07-17 14:12:49,XPINUSDT,PUMP,6.11,SHORT,50,0,24,NO TRADE
+2026-07-17 14:12:49,RIVERUSDT,PUMP,5.027,SHORT,35,15,24,NO TRADE
+2026-07-17 14:12:49,INTWUSDT,DUMP,-12.299,SHORT,40,15,24,NO TRADE
+2026-07-17 14:12:49,GPSUSDT,DUMP,-10.425,SHORT,20,35,24,NO TRADE
+2026-07-17 14:12:49,TREEUSDT,DUMP,-7.765,LONG,35,15,24,NO TRADE
+2026-07-17 14:12:49,LABUSDT,DUMP,-13.655,SHORT,20,30,22,NO TRADE
+2026-07-17 14:12:49,USARUSDT,DUMP,-7.916,SHORT,35,15,22,NO TRADE
+2026-07-17 14:12:49,STXXUSDT,DUMP,-7.393,SHORT,25,30,22,NO TRADE
+2026-07-17 14:12:49,RESOLVUSDT,PUMP,12.211,SHORT,25,15,20,NO TRADE
+2026-07-17 14:12:49,KATUSDT,DUMP,-7.606,SHORT,15,30,20,NO TRADE
+2026-07-17 14:12:49,SMCIUSDT,DUMP,-8.179,SHORT,25,15,16,NO TRADE
+2026-07-17 14:42:09,MUBARAKUSDT,PUMP,7.137,SHORT,45,100,64,âš¡ HIGH QUALITY
+2026-07-17 14:42:09,LUMIAUSDT,PUMP,19.542,SHORT,45,80,58,ðŸ‘€ WATCHLIST
+2026-07-17 14:42:09,TACUSDT,PUMP,8.774,SHORT,45,85,58,ðŸ‘€ WATCHLIST
+2026-07-17 14:42:09,SNXXUSDT,DUMP,-14.243,LONG,30,100,56,ðŸ‘€ WATCHLIST
+2026-07-17 14:42:09,KORUUSDT,DUMP,-13.489,LONG,30,100,56,ðŸ‘€ WATCHLIST
+2026-07-17 14:42:09,HYPEUSDT,DUMP,-8.251,LONG,45,80,56,ðŸ‘€ WATCHLIST
+2026-07-17 14:42:09,SLXUSDT,PUMP,5.204,LONG,30,100,54,ðŸ‘€ WATCHLIST
+2026-07-17 14:42:09,SYNUSDT,DUMP,-9.729,SHORT,30,100,54,ðŸ‘€ WATCHLIST
+2026-07-17 14:42:09,OUSDT,PUMP,8.077,SHORT,30,85,52,ðŸ‘€ WATCHLIST
+2026-07-17 14:42:09,USELESSUSDT,DUMP,-11.246,LONG,30,85,50,ðŸ‘€ WATCHLIST
+2026-07-17 14:42:09,JCTUSDT,DUMP,-9.225,LONG,30,85,50,ðŸ‘€ WATCHLIST
+2026-07-17 14:42:09,MVLLUSDT,DUMP,-14.836,LONG,30,80,48,NO TRADE
+2026-07-17 14:42:09,NBISUSDT,DUMP,-11.55,LONG,30,80,48,NO TRADE
+2026-07-17 14:42:09,AXTIUSDT,DUMP,-12.764,LONG,30,80,48,NO TRADE
+2026-07-17 14:42:09,GPSUSDT,DUMP,-10.5,SHORT,35,80,48,NO TRADE
+2026-07-17 14:42:09,COLLECTUSDT,DUMP,-8.337,SHORT,30,85,48,NO TRADE
+2026-07-17 14:42:09,BROCCOLIF3BUSDT,DUMP,-7.922,SHORT,30,85,48,NO TRADE
+2026-07-17 14:42:09,ALABUSDT,DUMP,-7.687,LONG,30,80,48,NO TRADE
+2026-07-17 14:42:09,ASTSUSDT,DUMP,-7.566,LONG,30,80,48,NO TRADE
+2026-07-17 14:42:09,HOMEUSDT,DUMP,-37.539,LONG,35,65,46,NO TRADE
+2026-07-17 14:42:09,MYXUSDT,PUMP,8.985,SHORT,30,65,44,NO TRADE
+2026-07-17 14:42:09,HEIUSDT,PUMP,5.445,SHORT,30,65,44,NO TRADE
+2026-07-17 14:42:09,FLOCKUSDT,DUMP,-10.913,LONG,30,65,44,NO TRADE
+2026-07-17 14:42:09,ESPORTSUSDT,PUMP,35.907,SHORT,40,50,42,NO TRADE
+2026-07-17 14:42:09,SENTUSDT,PUMP,10.575,LONG,35,65,42,NO TRADE
+2026-07-17 14:42:09,UVXYUSDT,PUMP,8.322,SHORT,30,65,42,NO TRADE
+2026-07-17 14:42:09,STARUSDT,PUMP,8.313,SHORT,30,65,42,NO TRADE
+2026-07-17 14:42:09,USUSDT,PUMP,8.806,SHORT,15,80,42,NO TRADE
+2026-07-17 14:42:09,VELVETUSDT,PUMP,5.77,SHORT,40,50,42,NO TRADE
+2026-07-17 14:42:09,RIVERUSDT,PUMP,5.12,SHORT,30,65,42,NO TRADE
+2026-07-17 14:42:09,BBXUSDT,DUMP,-13.931,LONG,30,65,42,NO TRADE
+2026-07-17 14:42:09,AIGENSYNUSDT,DUMP,-10.0,LONG,15,80,42,NO TRADE
+2026-07-17 14:42:09,ORCLUSDT,DUMP,-8.362,LONG,30,65,42,NO TRADE
+2026-07-17 14:42:09,1000BONKUSDT,DUMP,-7.991,SHORT,20,85,42,NO TRADE
+2026-07-17 14:42:09,SMCIUSDT,DUMP,-7.724,LONG,30,65,42,NO TRADE
+2026-07-17 14:42:09,AIAUSDT,DUMP,-7.904,SHORT,35,65,42,NO TRADE
+2026-07-17 14:42:09,BANKUSDT,PUMP,36.306,SHORT,50,35,40,NO TRADE
+2026-07-17 14:42:09,UBUSDT,PUMP,10.803,SHORT,40,50,40,NO TRADE
+2026-07-17 14:42:09,ARXUSDT,PUMP,8.726,SHORT,40,45,40,NO TRADE
+2026-07-17 14:42:09,TAGUSDT,PUMP,5.095,SHORT,50,35,40,NO TRADE
+2026-07-17 14:42:09,BLUAIUSDT,DUMP,-16.114,SHORT,20,70,40,NO TRADE
+2026-07-17 14:42:09,BEUSDT,DUMP,-11.093,LONG,25,65,40,NO TRADE
+2026-07-17 14:42:09,MAGMAUSDT,DUMP,-11.412,SHORT,30,65,40,NO TRADE
+2026-07-17 14:42:09,KAITOUSDT,PUMP,23.562,SHORT,30,50,38,NO TRADE
+2026-07-17 14:42:09,AKEUSDT,PUMP,24.108,SHORT,30,50,38,NO TRADE
+2026-07-17 14:42:09,PTBUSDT,PUMP,9.485,SHORT,20,65,38,NO TRADE
+2026-07-17 14:42:09,TOWNSUSDT,PUMP,5.629,SHORT,20,65,38,NO TRADE
+2026-07-17 14:42:09,AVAAIUSDT,PUMP,12.26,SHORT,30,50,36,NO TRADE
+2026-07-17 14:42:09,CAPUSDT,PUMP,8.31,SHORT,30,45,36,NO TRADE
+2026-07-17 14:42:09,EVAAUSDT,DUMP,-12.443,SHORT,25,60,36,NO TRADE
+2026-07-17 14:42:09,LABUSDT,DUMP,-10.369,SHORT,20,65,36,NO TRADE
+2026-07-17 14:42:09,HOODUSDT,DUMP,-9.536,SHORT,15,70,36,NO TRADE
+2026-07-17 14:42:09,ZHIPUUSDT,DUMP,-8.333,SHORT,35,50,36,NO TRADE
+2026-07-17 14:42:09,HOLOUSDT,DUMP,-9.724,SHORT,20,65,36,NO TRADE
+2026-07-17 14:42:09,SAFEUSDT,DUMP,-7.523,SHORT,35,50,36,NO TRADE
+2026-07-17 14:42:09,SPORTFUNUSDT,PUMP,9.033,SHORT,30,45,34,NO TRADE
+2026-07-17 14:42:09,REUSDT,DUMP,-12.932,SHORT,20,65,34,NO TRADE
+2026-07-17 14:42:09,BULLAUSDT,PUMP,21.035,SHORT,65,0,32,NO TRADE
+2026-07-17 14:42:09,IDOLUSDT,PUMP,10.391,SHORT,20,50,32,NO TRADE
+2026-07-17 14:42:09,DODOXUSDT,DUMP,-15.743,LONG,40,30,32,NO TRADE
+2026-07-17 14:42:09,GWEIUSDT,DUMP,-13.802,LONG,50,15,32,NO TRADE
+2026-07-17 14:42:09,GOOGLUSDT,DUMP,-7.617,SHORT,15,65,32,NO TRADE
+2026-07-17 14:42:09,1000XECUSDT,PUMP,23.401,LONG,20,45,30,NO TRADE
+2026-07-17 14:42:09,GUAUSDT,PUMP,6.402,SHORT,30,30,30,NO TRADE
+2026-07-17 14:42:09,ENSUSDT,PUMP,5.091,LONG,25,45,30,NO TRADE
+2026-07-17 14:42:09,SOXSUSDT,PUMP,13.592,SHORT,15,45,28,NO TRADE
+2026-07-17 14:42:09,RESOLVUSDT,PUMP,12.306,SHORT,30,30,28,NO TRADE
+2026-07-17 14:42:09,ONEUSDT,PUMP,9.213,SHORT,30,30,28,NO TRADE
+2026-07-17 14:42:09,SQQQUSDT,PUMP,7.313,SHORT,15,45,28,NO TRADE
+2026-07-17 14:42:09,METUSDT,DUMP,-13.648,SHORT,20,45,28,NO TRADE
+2026-07-17 14:42:09,TREEUSDT,DUMP,-8.2,LONG,30,30,28,NO TRADE
+2026-07-17 14:42:09,CRDOUSDT,DUMP,-8.138,LONG,15,45,28,NO TRADE
+2026-07-17 14:42:09,USARUSDT,DUMP,-8.012,SHORT,15,50,28,NO TRADE
+2026-07-17 14:42:09,GLWUSDT,DUMP,-7.552,SHORT,30,30,26,NO TRADE
+2026-07-17 14:42:09,ROBOUSDT,DUMP,-8.385,SHORT,40,15,24,NO TRADE
+2026-07-17 14:42:09,BLURUSDT,DUMP,-7.357,SHORT,25,30,24,NO TRADE
+2026-07-17 14:42:09,SOXLUSDT,DUMP,-13.154,SHORT,20,30,22,NO TRADE
+2026-07-17 14:42:09,INTWUSDT,DUMP,-12.926,SHORT,20,30,22,NO TRADE
+2026-07-17 14:42:09,BOTUSDT,DUMP,-10.541,SHORT,35,15,22,NO TRADE
+2026-07-17 14:42:09,RKLBUSDT,DUMP,-9.939,SHORT,20,30,22,NO TRADE
+2026-07-17 14:42:09,HIMSUSDT,DUMP,-9.959,SHORT,25,30,22,NO TRADE
+2026-07-17 14:42:09,IRENUSDT,DUMP,-8.146,SHORT,5,50,22,NO TRADE
+2026-07-17 14:42:09,FOLKSUSDT,PUMP,5.871,SHORT,40,0,20,NO TRADE
+2026-07-17 14:42:09,NFLXUSDT,DUMP,-9.732,SHORT,5,45,20,NO TRADE
+2026-07-17 14:42:09,STBLUSDT,DUMP,-8.029,SHORT,15,30,20,NO TRADE
+2026-07-17 14:47:18,LUMIAUSDT,PUMP,20.544,SHORT,55,80,62,âš¡ HIGH QUALITY
+2026-07-17 14:47:18,BROCCOLIF3BUSDT,DUMP,-7.957,SHORT,30,100,54,ðŸ‘€ WATCHLIST
+2026-07-17 14:47:18,BULLAUSDT,PUMP,20.241,SHORT,60,50,52,ðŸ‘€ WATCHLIST
+2026-07-17 14:47:18,MYXUSDT,PUMP,9.472,SHORT,35,85,52,ðŸ‘€ WATCHLIST
+2026-07-17 14:47:18,KAITOUSDT,PUMP,21.167,SHORT,40,65,50,ðŸ‘€ WATCHLIST
+2026-07-17 14:47:18,1000XECUSDT,PUMP,24.044,SHORT,25,85,50,ðŸ‘€ WATCHLIST
+2026-07-17 14:47:18,TACUSDT,PUMP,10.928,SHORT,45,65,50,ðŸ‘€ WATCHLIST
+2026-07-17 14:47:18,ENSUSDT,PUMP,5.719,LONG,40,80,50,ðŸ‘€ WATCHLIST
+2026-07-17 14:47:18,AIGENSYNUSDT,DUMP,-10.047,LONG,45,65,50,ðŸ‘€ WATCHLIST
+2026-07-17 14:47:18,HOLOUSDT,DUMP,-8.879,LONG,30,80,50,ðŸ‘€ WATCHLIST
+2026-07-17 14:47:18,SOXSUSDT,PUMP,12.954,SHORT,30,80,48,NO TRADE
+2026-07-17 14:47:18,METUSDT,DUMP,-13.833,SHORT,35,80,48,NO TRADE
+2026-07-17 14:47:18,ASTSUSDT,DUMP,-7.842,LONG,30,80,48,NO TRADE
+2026-07-17 14:47:18,AIAUSDT,DUMP,-7.385,SHORT,30,85,48,NO TRADE
+2026-07-17 14:47:18,MAGMAUSDT,DUMP,-12.881,SHORT,30,80,46,NO TRADE
+2026-07-17 14:47:18,MUBARAKUSDT,PUMP,6.888,SHORT,35,65,44,NO TRADE
+2026-07-17 14:47:18,ESPORTSUSDT,PUMP,35.762,SHORT,25,65,42,NO TRADE
+2026-07-17 14:47:18,BANKUSDT,PUMP,34.375,SHORT,40,50,42,NO TRADE
+2026-07-17 14:47:18,SENTUSDT,PUMP,9.9,LONG,35,65,42,NO TRADE
+2026-07-17 14:47:18,SLXUSDT,PUMP,6.758,LONG,35,65,42,NO TRADE
+2026-07-17 14:47:18,BBXUSDT,DUMP,-14.027,LONG,30,65,42,NO TRADE
+2026-07-17 14:47:18,SOXLUSDT,DUMP,-13.124,SHORT,15,85,42,NO TRADE
+2026-07-17 14:47:18,SNXXUSDT,DUMP,-13.209,LONG,30,65,42,NO TRADE
+2026-07-17 14:47:18,AXTIUSDT,DUMP,-12.823,LONG,30,65,42,NO TRADE
+2026-07-17 14:47:18,REUSDT,DUMP,-12.328,SHORT,20,85,42,NO TRADE
+2026-07-17 14:47:18,INTWUSDT,DUMP,-12.778,LONG,30,65,42,NO TRADE
+2026-07-17 14:47:18,USELESSUSDT,DUMP,-10.989,LONG,30,65,42,NO TRADE
+2026-07-17 14:47:18,BOTUSDT,DUMP,-10.589,LONG,30,65,42,NO TRADE
+2026-07-17 14:47:18,LABUSDT,DUMP,-9.031,LONG,30,65,42,NO TRADE
+2026-07-17 14:47:18,RKLBUSDT,DUMP,-9.704,LONG,30,65,42,NO TRADE
+2026-07-17 14:47:18,SXTUSDT,DUMP,-8.822,LONG,45,50,42,NO TRADE
+2026-07-17 14:47:18,IRENUSDT,DUMP,-8.66,LONG,15,80,42,NO TRADE
+2026-07-17 14:47:18,UBUSDT,PUMP,11.98,SHORT,50,35,40,NO TRADE
+2026-07-17 14:47:18,STARUSDT,PUMP,7.901,SHORT,40,45,40,NO TRADE
+2026-07-17 14:47:18,VANRYUSDT,PUMP,5.494,LONG,30,65,40,NO TRADE
+2026-07-17 14:47:18,GPSUSDT,DUMP,-10.549,SHORT,30,65,40,NO TRADE
+2026-07-17 14:47:18,AKEUSDT,PUMP,26.479,SHORT,30,50,38,NO TRADE
+2026-07-17 14:47:18,AVAAIUSDT,PUMP,12.393,SHORT,20,65,38,NO TRADE
+2026-07-17 14:47:18,IDOLUSDT,PUMP,11.275,SHORT,20,65,38,NO TRADE
+2026-07-17 14:47:18,HEIUSDT,PUMP,6.273,SHORT,20,65,38,NO TRADE
+2026-07-17 14:47:18,HOMEUSDT,DUMP,-39.35,LO

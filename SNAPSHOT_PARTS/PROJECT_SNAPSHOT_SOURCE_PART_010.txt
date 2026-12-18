@@ -1,0 +1,6115 @@
+ TIME",
+
+
+
+    "MFE %",
+
+    "MAE %",
+
+
+
+    "HOLD CANDLES",
+
+    "HOLD MINUTES",
+
+
+
+    "EXIT REASON",
+
+
+    "REASON"
+
+]
+
+
+
+# ============================================================
+# HELPERS
+# ============================================================
+
+
+def safe_float(value):
+
+    try:
+
+        if value is None:
+
+            return 0.0
+
+
+        return float(value)
+
+
+    except:
+
+
+        return 0.0
+
+
+
+def parse_entry(value):
+
+
+    try:
+
+
+        if isinstance(
+            value,
+            str
+        ):
+
+
+            value = value.replace(
+                " ",
+                ""
+            )
+
+
+            if "-" in value:
+
+
+                parts = value.split("-")
+
+
+                if len(parts) == 2:
+
+
+                    return (
+
+                        float(parts[0])
+
+                        +
+
+                        float(parts[1])
+
+                    ) / 2
+
+
+
+        return float(value)
+
+
+
+    except:
+
+
+        return 0.0
+
+
+
+
+def parse_time(value):
+
+
+    try:
+
+
+        if isinstance(
+            value,
+            datetime
+        ):
+
+            return value
+
+
+
+        return datetime.strptime(
+
+            str(value),
+
+            "%Y-%m-%d %H:%M:%S"
+
+        )
+
+
+    except:
+
+
+        return None
+
+
+
+# ============================================================
+# LOAD SIGNALS
+# ============================================================
+
+
+def load_signals():
+
+
+    if not os.path.exists(
+        INPUT_FILE
+    ):
+
+
+        print(
+            "SIGNALS NOT FOUND"
+        )
+
+
+        return []
+
+
+
+    wb = load_workbook(
+        INPUT_FILE
+    )
+
+
+
+    ws = wb.active
+
+
+
+    headers = [
+
+        c.value
+
+        for c in ws[1]
+
+    ]
+
+
+
+    signals = []
+
+
+
+    for row in ws.iter_rows(
+
+        min_row=2,
+
+        values_only=True
+
+    ):
+
+
+        signals.append(
+
+            dict(
+
+                zip(
+
+                    headers,
+
+                    row
+
+                )
+
+            )
+
+        )
+
+
+
+    return signals# ============================================================
+# CREATE OUTPUT
+# ============================================================
+
+
+def create_output():
+
+
+    if not os.path.exists(
+        DATA_DIR
+    ):
+
+        os.makedirs(
+            DATA_DIR
+        )
+
+
+    wb = Workbook()
+
+
+    ws = wb.active
+
+
+    ws.title = "Audit"
+
+
+    ws.append(
+        HEADERS
+    )
+
+
+    wb.save(
+        OUTPUT_FILE
+    )
+
+
+
+# ============================================================
+# AUDIT TRADE
+# ============================================================
+
+
+def audit_trade(signal):
+
+
+    symbol = signal.get(
+        "SYMBOL"
+    )
+
+
+    direction = signal.get(
+        "DIRECTION"
+    )
+
+
+    if direction not in (
+        "LONG",
+        "SHORT"
+    ):
+
+        return None
+
+
+
+    entry = parse_entry(
+
+        signal.get(
+            "ENTRY"
+        )
+
+    )
+
+
+
+    stop = safe_float(
+
+        signal.get(
+            "STOP LOSS"
+        )
+
+    )
+
+
+    tp1 = safe_float(
+
+        signal.get(
+            "TP1"
+        )
+
+    )
+
+
+    tp2 = safe_float(
+
+        signal.get(
+            "TP2"
+        )
+
+    )
+
+
+
+    entry_time = parse_time(
+
+        signal.get(
+            "ENTRY TIME",
+            signal.get(
+                "TIME"
+            )
+        )
+
+    )
+
+
+
+    if entry <= 0:
+
+        return None
+
+
+
+    if not KLINES_AVAILABLE:
+
+        return None
+
+
+
+
+    try:
+
+
+        candles = get_backtest_klines(
+
+            symbol,
+
+            TIMEFRAME,
+
+            entry_time,
+
+            limit=LOOK_FORWARD
+
+        )
+
+
+
+    except Exception as e:
+
+
+        print(
+
+            "KLINE ERROR:",
+
+            symbol,
+
+            e
+
+        )
+
+
+        return None
+
+
+
+
+    if not candles:
+
+
+        return None
+
+
+
+
+    result = "NO HIT"
+
+
+    exit_price = entry
+
+
+    exit_time = None
+
+
+
+    first_hit = "NONE"
+
+
+    first_hit_index = None
+
+
+    first_hit_time = None
+
+
+
+    mfe = 0.0
+
+
+    mae = 0.0
+
+
+
+    exit_index = 0
+
+
+
+
+    for index, candle in enumerate(candles):
+
+
+        try:
+
+
+            high = float(
+                candle[2]
+            )
+
+
+            low = float(
+                candle[3]
+            )
+
+
+            close = float(
+                candle[4]
+            )
+
+
+            candle_time = datetime.fromtimestamp(
+
+                candle[0] / 1000
+
+            )
+
+
+
+        except:
+
+
+            continue
+
+
+
+
+        # ==========================================
+        # MFE / MAE
+        # ==========================================
+
+
+        if direction == "LONG":
+
+
+            profit = (
+
+                (high - entry)
+
+                /
+
+                entry
+
+            ) * 100
+
+
+
+            loss = (
+
+                (low - entry)
+
+                /
+
+                entry
+
+            ) * 100
+
+
+
+        else:
+
+
+
+            profit = (
+
+                (entry - low)
+
+                /
+
+                entry
+
+            ) * 100
+
+
+
+            loss = (
+
+                (entry - high)
+
+                /
+
+                entry
+
+            ) * 100
+
+
+
+
+        mfe = max(
+
+            mfe,
+
+            profit
+
+        )
+
+
+        mae = min(
+
+            mae,
+
+            loss
+
+        )
+
+
+
+
+        # ==========================================
+        # FIRST HIT DETECTION
+        # ==========================================
+
+
+        if first_hit == "NONE":
+
+
+
+            if direction == "LONG":
+
+
+                if stop > 0 and low <= stop:
+
+
+                    first_hit = "STOP LOSS"
+
+
+
+                elif tp2 > 0 and high >= tp2:
+
+
+                    first_hit = "TP2"
+
+
+
+                elif tp1 > 0 and high >= tp1:
+
+
+                    first_hit = "TP1"
+
+
+
+
+            else:
+
+
+
+                if stop > 0 and high >= stop:
+
+
+                    first_hit = "STOP LOSS"
+
+
+
+                elif tp2 > 0 and low <= tp2:
+
+
+                    first_hit = "TP2"
+
+
+
+                elif tp1 > 0 and low <= tp1:
+
+
+                    first_hit = "TP1"
+
+
+
+
+            if first_hit != "NONE":
+
+
+                first_hit_index = index
+
+
+                first_hit_time = candle_time
+
+
+
+
+        # ==========================================
+        # FINAL EXIT
+        # ==========================================
+
+
+        if direction == "LONG":
+
+
+
+            if stop > 0 and low <= stop:
+
+
+                result = "STOP LOSS"
+
+
+                exit_price = stop
+
+
+                exit_time = candle_time
+
+
+                exit_index = index
+
+
+                break
+
+
+
+
+            if tp2 > 0 and high >= tp2:
+
+
+                result = "TP2 HIT"
+
+
+                exit_price = tp2
+
+
+                exit_time = candle_time
+
+
+                exit_index = index
+
+
+                break
+
+
+
+
+            if tp1 > 0 and high >= tp1:
+
+
+                result = "TP1 HIT"
+
+
+                exit_price = tp1
+
+
+                exit_time = candle_time
+
+
+                exit_index = index
+
+
+                break
+
+
+
+
+        else:
+
+
+
+            if stop > 0 and high >= stop:
+
+
+                result = "STOP LOSS"
+
+
+                exit_price = stop
+
+
+                exit_time = candle_time
+
+
+                exit_index = index
+
+
+                break
+
+
+
+
+            if tp2 > 0 and low <= tp2:
+
+
+                result = "TP2 HIT"
+
+
+                exit_price = tp2
+
+
+                exit_time = candle_time
+
+
+                exit_index = index
+
+
+                break
+
+
+
+
+            if tp1 > 0 and low <= tp1:
+
+
+                result = "TP1 HIT"
+
+
+                exit_price = tp1
+
+
+                exit_time = candle_time
+
+
+                exit_index = index
+
+
+                break
+
+
+
+        # Ø¢Ø®Ø±ÛŒÙ† Ú©Ù†Ø¯Ù„ Ø¯Ø± ØµÙˆØ±Øª Ø¹Ø¯Ù… Ø¨Ø±Ø®ÙˆØ±Ø¯
+
+
+        exit_price = close
+
+
+        exit_time = candle_time
+
+
+        exit_index = index# ============================================================
+# FINAL RESULT
+# ============================================================
+
+
+    if direction == "LONG":
+
+
+        pnl = (
+
+            (exit_price - entry)
+
+            /
+
+            entry
+
+        ) * 100
+
+
+
+    else:
+
+
+        pnl = (
+
+            (entry - exit_price)
+
+            /
+
+            entry
+
+        ) * 100
+
+
+
+
+    hold_candles = exit_index + 1
+
+
+    hold_minutes = (
+
+        hold_candles
+
+        *
+
+        5
+
+    )
+
+
+
+
+    return {
+
+
+
+        "ENTRY TIME":
+
+            entry_time,
+
+
+
+        "SYMBOL":
+
+            symbol,
+
+
+
+        "DIRECTION":
+
+            direction,
+
+
+
+        "LEVEL":
+
+            signal.get(
+                "LEVEL"
+            ),
+
+
+
+        "SCORE":
+
+            signal.get(
+                "SCORE"
+            ),
+
+
+
+        "CONFIDENCE":
+
+            signal.get(
+                "CONFIDENCE"
+            ),
+
+
+
+        "ENTRY":
+
+            signal.get(
+                "ENTRY"
+            ),
+
+
+
+        "STOP LOSS":
+
+            signal.get(
+                "STOP LOSS"
+            ),
+
+
+
+        "TP1":
+
+            signal.get(
+                "TP1"
+            ),
+
+
+
+        "TP2":
+
+            signal.get(
+                "TP2"
+            ),
+
+
+
+        "RESULT":
+
+            result,
+
+
+
+        "EXIT PRICE":
+
+            round(
+                exit_price,
+                8
+            ),
+
+
+
+        "EXIT TIME":
+
+            exit_time,
+
+
+
+        "PNL %":
+
+            round(
+                pnl,
+                2
+            ),
+
+
+
+        "FIRST LEVEL HIT":
+
+            first_hit,
+
+
+
+        "FIRST HIT CANDLE":
+
+            first_hit_index,
+
+
+
+        "FIRST HIT TIME":
+
+            first_hit_time,
+
+
+
+        "MFE %":
+
+            round(
+                mfe,
+                2
+            ),
+
+
+
+        "MAE %":
+
+            round(
+                mae,
+                2
+            ),
+
+
+
+        "HOLD CANDLES":
+
+            hold_candles,
+
+
+
+        "HOLD MINUTES":
+
+            hold_minutes,
+
+
+
+        "EXIT REASON":
+
+            result,
+
+
+
+        "REASON":
+
+            signal.get(
+                "REASON"
+            )
+
+    }
+
+
+
+
+
+# ============================================================
+# RUN AUDIT
+# ============================================================
+
+
+def run_audit():
+
+
+    print()
+
+    print("=" * 60)
+
+    print(
+        "MEMEHUNTER V8.9 BACKTEST AUDITOR V3"
+    )
+
+    print("=" * 60)
+
+
+
+
+    signals = load_signals()
+
+
+
+    print(
+
+        "TOTAL AUDIT TRADES:",
+
+        len(signals)
+
+    )
+
+
+
+
+    if not signals:
+
+
+        print(
+            "NO SIGNALS"
+        )
+
+        return None
+
+
+
+
+
+    create_output()
+
+
+
+    wb = load_workbook(
+
+        OUTPUT_FILE
+
+    )
+
+
+
+    ws = wb["Audit"]
+
+
+
+
+    for signal in signals:
+
+
+        print(
+
+            "Auditing",
+
+            signal.get(
+                "SYMBOL"
+            )
+
+        )
+
+
+
+        try:
+
+
+            result = audit_trade(
+                signal
+            )
+
+
+
+            if not result:
+
+
+                continue
+
+
+
+
+            ws.append(
+
+
+                [
+
+                    result.get(
+                        header
+                    )
+
+                    for header in HEADERS
+
+                ]
+
+            )
+
+
+
+        except Exception as e:
+
+
+            print(
+
+                "AUDIT ERROR:",
+
+                signal.get(
+                    "SYMBOL"
+                ),
+
+                e
+
+            )
+
+
+
+    wb.save(
+
+        OUTPUT_FILE
+
+    )
+
+
+
+
+    print()
+
+    print(
+        "BACKTEST AUDIT V3 COMPLETE"
+    )
+
+
+    print(
+        OUTPUT_FILE
+    )
+
+
+
+    return OUTPUT_FILE
+
+
+
+
+
+# ============================================================
+# DIRECT RUN
+# ============================================================
+
+
+if __name__ == "__main__":
+
+
+    run_audit()
+
+
+============================================================
+FILE: core\backtest_engine.py
+SIZE: 21490 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER V8.9
+# BACKTEST ENGINE V4.5 + AI LOGGER PATCH
+#
+# ONLY ADD:
+# - Smart Money fields transfer
+# - AI Logger fields transfer
+#
+# NO STRATEGY CHANGE
+# NO SCORE CHANGE
+# NO DECISION CHANGE
+# ============================================================
+
+
+import os
+import sys
+
+from datetime import datetime
+
+from openpyxl import (
+    Workbook,
+    load_workbook
+)
+
+
+# ============================================================
+# PROJECT ROOT
+# ============================================================
+
+def get_project_root():
+
+    if getattr(sys, "frozen", False):
+
+        return os.path.dirname(
+            sys.executable
+        )
+
+    return os.path.dirname(
+        os.path.dirname(
+            os.path.abspath(__file__)
+        )
+    )
+
+
+PROJECT_ROOT = get_project_root()
+
+
+os.chdir(
+    PROJECT_ROOT
+)
+
+
+if PROJECT_ROOT not in sys.path:
+
+    sys.path.insert(
+        0,
+        PROJECT_ROOT
+    )
+
+
+# ============================================================
+# KLINES IMPORT
+# ============================================================
+
+KLINES_AVAILABLE = False
+
+get_backtest_klines = None
+
+
+try:
+
+    from api.klines import get_backtest_klines
+
+    KLINES_AVAILABLE = True
+
+
+except Exception as e:
+
+    print(
+        "KLINES IMPORT ERROR:",
+        e
+    )
+
+
+
+# ============================================================
+# FILES
+# ============================================================
+
+DATA_DIR = os.path.join(
+    PROJECT_ROOT,
+    "data"
+)
+
+
+INPUT_FILE = os.path.join(
+    DATA_DIR,
+    "signals.xlsx"
+)
+
+
+OUTPUT_FILE = os.path.join(
+    DATA_DIR,
+    "backtest_results.xlsx"
+)
+
+
+
+TIMEFRAME = "5m"
+
+
+
+# ============================================================
+# HEADERS V4.5 + AI LOGGER
+# ============================================================
+
+HEADERS = [
+
+
+    "ENTRY TIME",
+
+    "SYMBOL",
+
+    "DIRECTION",
+
+    "LEVEL",
+
+    "SCORE",
+
+    "CONFIDENCE",
+
+
+    "MARKET SCORE",
+
+    "DERIVATIVES SCORE",
+
+    "EXHAUSTION SCORE",
+
+
+
+    # ==========================
+    # SMART MONEY
+    # ==========================
+
+    "SMART MONEY DIRECTION",
+
+    "SMART MONEY SCORE",
+
+    "SMART MONEY CONFIDENCE",
+
+    "SMART MONEY REASON",
+
+
+
+    # ==========================
+    # AI LOGGER
+    # ==========================
+
+    "AI APPROVED",
+
+    "AI CONFIDENCE",
+
+    "AI SUMMARY",
+
+    "AI REASON",
+
+    "AI MODEL",
+
+    "AI RISK",
+
+    "AI LATENCY",
+
+
+
+    # ==========================
+    # TRADE LEVELS
+    # ==========================
+
+    "ENTRY",
+
+    "STOP LOSS",
+
+    "TP1",
+
+    "TP2",
+
+
+
+    # ==========================
+    # ENTRY AUDIT
+    # ==========================
+
+    "ENTRY CANDLE INDEX",
+
+    "ENTRY OPEN",
+
+    "ENTRY HIGH",
+
+    "ENTRY LOW",
+
+    "ENTRY CLOSE",
+
+
+
+    # ==========================
+    # RESULT
+    # ==========================
+
+    "RESULT",
+
+    "EXIT PRICE",
+
+    "EXIT OPEN TIME",
+
+    "EXIT TIME",
+
+    "PNL %",
+
+
+    "FIRST LEVEL HIT",
+
+
+    "MFE %",
+
+    "MAE %",
+
+
+    "HOLD CANDLES",
+
+    "EXIT CANDLE INDEX",
+
+    "HOLD MINUTES",
+
+
+    "EXIT REASON",
+
+
+    "REASON"
+
+]
+
+
+
+# ============================================================
+# SAFE HELPERS
+# ============================================================
+
+
+def safe_float(value):
+
+    try:
+
+        if value is None:
+
+            return 0.0
+
+
+        return float(value)
+
+
+    except:
+
+        return 0.0
+
+
+
+
+def safe_percent(value, base):
+
+    try:
+
+        if base <= 0:
+
+            return 0.0
+
+
+        return (
+            value / base
+        ) * 100
+
+
+    except:
+
+        return 0.0
+
+
+
+
+def parse_entry(value):
+
+    try:
+
+        if value is None:
+
+            return 0.0
+
+
+        if isinstance(value, str):
+
+            value = value.replace(
+                " ",
+                ""
+            )
+
+
+            if "-" in value:
+
+                parts = value.split("-")
+
+
+                if len(parts) == 2:
+
+                    return (
+                        float(parts[0])
+                        +
+                        float(parts[1])
+                    ) / 2
+
+
+        return float(value)
+
+
+    except:
+
+        return 0.0
+
+
+
+
+def parse_time(value):
+
+    try:
+
+        return datetime.strptime(
+            str(value),
+            "%Y-%m-%d %H:%M:%S"
+        )
+
+
+    except:
+
+        return None
+
+
+
+
+# ============================================================
+# LOAD SIGNALS
+# ============================================================
+
+
+def load_signals():
+
+
+    if not os.path.exists(INPUT_FILE):
+
+        print(
+            "SIGNALS NOT FOUND",
+            INPUT_FILE
+        )
+
+        return []
+
+
+
+    try:
+
+
+        wb = load_workbook(
+            INPUT_FILE
+        )
+
+
+        ws = wb.active
+
+
+
+        headers = [
+
+            c.value
+
+            for c in ws[1]
+
+        ]
+
+
+
+        data = []
+
+
+
+        for row in ws.iter_rows(
+
+            min_row=2,
+
+            values_only=True
+
+        ):
+
+
+            data.append(
+
+                dict(
+
+                    zip(
+
+                        headers,
+
+                        row
+
+                    )
+
+                )
+
+            )
+
+
+
+        return data
+
+
+
+    except Exception as e:
+
+
+        print(
+
+            "LOAD SIGNALS ERROR:",
+
+            e
+
+        )
+
+
+        return []# ============================================================
+# CHECK TRADE
+# ============================================================
+
+def check_trade(signal):
+
+
+    symbol = signal.get(
+        "SYMBOL"
+    )
+
+
+    direction = signal.get(
+        "DIRECTION"
+    )
+
+
+
+    if not symbol:
+
+        return None
+
+
+
+    if direction not in (
+        "LONG",
+        "SHORT"
+    ):
+
+        return None
+
+
+
+    entry_time = parse_time(
+
+        signal.get(
+            "TIME"
+        )
+
+    )
+
+
+
+    entry = parse_entry(
+
+        signal.get(
+            "ENTRY"
+        )
+
+    )
+
+
+
+    stop = safe_float(
+
+        signal.get(
+            "STOP LOSS"
+        )
+
+    )
+
+
+
+    tp1 = safe_float(
+
+        signal.get(
+            "TP1"
+        )
+
+    )
+
+
+
+    tp2 = safe_float(
+
+        signal.get(
+            "TP2"
+        )
+
+    )
+
+
+
+    if entry <= 0:
+
+        return None
+
+
+
+    if not entry_time:
+
+        return None
+
+
+
+    if not KLINES_AVAILABLE:
+
+        return None
+
+
+
+
+    try:
+
+
+        candles = get_backtest_klines(
+
+            symbol,
+
+            TIMEFRAME,
+
+            entry_time,
+
+            limit=300
+
+        )
+
+
+    except Exception as e:
+
+
+        print(
+
+            "KLINE ERROR:",
+
+            symbol,
+
+            e
+
+        )
+
+
+        return None
+
+
+
+
+    if not candles:
+
+        return None
+
+
+
+
+    # ========================================================
+    # ENTRY AUDIT
+    # ========================================================
+
+
+    entry_index = 0
+
+
+    entry_open = 0
+
+    entry_high = 0
+
+    entry_low = 0
+
+    entry_close = 0
+
+
+
+    try:
+
+
+        first = candles[0]
+
+
+        entry_open = float(
+            first[1]
+        )
+
+
+        entry_high = float(
+            first[2]
+        )
+
+
+        entry_low = float(
+            first[3]
+        )
+
+
+        entry_close = float(
+            first[4]
+        )
+
+
+    except:
+
+        pass
+
+
+
+
+    result = "NO HIT"
+
+
+    exit_price = entry
+
+
+    exit_open_time = ""
+
+
+    exit_time = ""
+
+
+    first_hit = "NONE"
+
+
+    exit_index = 0
+
+
+
+    mfe = 0.0
+
+    mae = 0.0
+
+
+
+
+    # ========================================================
+    # PROCESS CANDLES
+    # ========================================================
+
+
+    for index, candle in enumerate(candles):
+
+
+        try:
+
+
+            high = float(
+                candle[2]
+            )
+
+
+            low = float(
+                candle[3]
+            )
+
+
+            close = float(
+                candle[4]
+            )
+
+
+
+            candle_time = datetime.fromtimestamp(
+
+                candle[0] / 1000
+
+            ).strftime(
+
+                "%Y-%m-%d %H:%M:%S"
+
+            )
+
+
+        except:
+
+            continue
+
+
+
+
+
+        if direction == "LONG":
+
+
+            profit = safe_percent(
+
+                high - entry,
+
+                entry
+
+            )
+
+
+            loss = safe_percent(
+
+                low - entry,
+
+                entry
+
+            )
+
+
+        else:
+
+
+            profit = safe_percent(
+
+                entry - low,
+
+                entry
+
+            )
+
+
+            loss = safe_percent(
+
+                entry - high,
+
+                entry
+
+            )
+
+
+
+
+        mfe = max(
+
+            mfe,
+
+            profit
+
+        )
+
+
+        mae = min(
+
+            mae,
+
+            loss
+
+        )
+
+
+
+
+
+        if direction == "LONG":
+
+
+
+            if stop > 0 and low <= stop:
+
+
+                result = "STOP LOSS"
+
+                exit_price = stop
+
+                first_hit = "STOP LOSS"
+
+                exit_index = index
+
+                exit_open_time = candle_time
+
+                exit_time = candle_time
+
+                break
+
+
+
+
+            if tp2 > 0 and high >= tp2:
+
+
+                result = "TP2 HIT"
+
+                exit_price = tp2
+
+                first_hit = "TP2"
+
+                exit_index = index
+
+                exit_open_time = candle_time
+
+                exit_time = candle_time
+
+                break
+
+
+
+
+            if tp1 > 0 and high >= tp1:
+
+
+                result = "TP1 HIT"
+
+                exit_price = tp1
+
+                first_hit = "TP1"
+
+                exit_index = index
+
+                exit_open_time = candle_time
+
+                exit_time = candle_time
+
+                break
+
+
+
+
+        else:
+
+
+
+            if stop > 0 and high >= stop:
+
+
+                result = "STOP LOSS"
+
+                exit_price = stop
+
+                first_hit = "STOP LOSS"
+
+                exit_index = index
+
+                exit_open_time = candle_time
+
+                exit_time = candle_time
+
+                break
+
+
+
+
+            if tp2 > 0 and low <= tp2:
+
+
+                result = "TP2 HIT"
+
+                exit_price = tp2
+
+                first_hit = "TP2"
+
+                exit_index = index
+
+                exit_open_time = candle_time
+
+                exit_time = candle_time
+
+                break
+
+
+
+
+            if tp1 > 0 and low <= tp1:
+
+
+                result = "TP1 HIT"
+
+                exit_price = tp1
+
+                first_hit = "TP1"
+
+                exit_index = index
+
+                exit_open_time = candle_time
+
+                exit_time = candle_time
+
+                break
+
+
+
+
+
+        exit_price = close
+
+        exit_index = index
+
+        exit_open_time = candle_time
+
+        exit_time = candle_time
+
+
+
+
+
+    # ========================================================
+    # FINAL PNL
+    # ========================================================
+
+
+    if exit_price <= 0:
+
+        exit_price = entry
+
+
+
+
+    if direction == "LONG":
+
+
+        pnl = safe_percent(
+
+            exit_price - entry,
+
+            entry
+
+        )
+
+
+    else:
+
+
+        pnl = safe_percent(
+
+            entry - exit_price,
+
+            entry
+
+        )
+
+
+
+
+
+    return {
+
+
+
+        # ==========================
+        # AUDIT
+        # ==========================
+
+
+        "ENTRY CANDLE INDEX":
+
+            entry_index,
+
+
+        "ENTRY OPEN":
+
+            round(entry_open,8),
+
+
+        "ENTRY HIGH":
+
+            round(entry_high,8),
+
+
+        "ENTRY LOW":
+
+            round(entry_low,8),
+
+
+        "ENTRY CLOSE":
+
+            round(entry_close,8),
+
+
+
+        # ==========================
+        # RESULT
+        # ==========================
+
+
+        "RESULT":
+
+            result,
+
+
+        "EXIT PRICE":
+
+            round(exit_price,8),
+
+
+
+        "EXIT OPEN TIME":
+
+            exit_open_time,
+
+
+
+        "EXIT TIME":
+
+            exit_time,
+
+
+
+        "PNL %":
+
+            round(pnl,2),
+
+
+
+        "FIRST LEVEL HIT":
+
+            first_hit,
+
+
+
+        "MFE %":
+
+            round(mfe,2),
+
+
+
+        "MAE %":
+
+            round(mae,2),
+
+
+
+        "HOLD CANDLES":
+
+            exit_index + 1,
+
+
+
+        "EXIT CANDLE INDEX":
+
+            exit_index,
+
+
+
+        "HOLD MINUTES":
+
+            (exit_index + 1) * 5,
+
+
+
+        "EXIT REASON":
+
+            result,
+
+
+
+
+        # ==========================
+        # SMART MONEY
+        # ==========================
+
+
+        "SMART MONEY DIRECTION":
+
+            signal.get(
+                "SMART MONEY DIRECTION"
+            ),
+
+
+        "SMART MONEY SCORE":
+
+            signal.get(
+                "SMART MONEY SCORE"
+            ),
+
+
+        "SMART MONEY CONFIDENCE":
+
+            signal.get(
+                "SMART MONEY CONFIDENCE"
+            ),
+
+
+        "SMART MONEY REASON":
+
+            signal.get(
+                "SMART MONEY REASON"
+            ),
+
+
+
+
+        # ==========================
+        # AI LOGGER
+        # ==========================
+
+
+        "AI APPROVED":
+
+            signal.get(
+                "AI APPROVED"
+            ),
+
+
+        "AI CONFIDENCE":
+
+            signal.get(
+                "AI CONFIDENCE"
+            ),
+
+
+        "AI SUMMARY":
+
+            signal.get(
+                "AI SUMMARY"
+            ),
+
+
+        "AI REASON":
+
+            signal.get(
+                "AI REASON"
+            ),
+
+
+        "AI MODEL":
+
+            signal.get(
+                "AI MODEL"
+            ),
+
+
+        "AI RISK":
+
+            signal.get(
+                "AI RISK"
+            ),
+
+
+        "AI LATENCY":
+
+            signal.get(
+                "AI LATENCY"
+            )
+
+    }# ============================================================
+# RUN BACKTEST
+# ============================================================
+
+def run_backtest():
+
+
+    print("=" * 60)
+
+    print(
+        "MEMEHUNTER V8.9 BACKTEST ENGINE V4.5 AI LOGGER PATCH"
+    )
+
+    print("=" * 60)
+
+
+
+    signals = load_signals()
+
+
+
+    print(
+        "TOTAL SIGNALS:",
+        len(signals)
+    )
+
+
+
+    if not signals:
+
+        return None
+
+
+
+
+    if not os.path.exists(DATA_DIR):
+
+        os.makedirs(
+            DATA_DIR
+        )
+
+
+
+
+
+    wb = Workbook()
+
+
+    ws = wb.active
+
+
+    ws.title = "Backtest"
+
+
+
+
+    # ========================================================
+    # FINAL HEADERS WITH AI + SMART MONEY
+    # ========================================================
+
+
+    FINAL_HEADERS = [
+
+
+        "ENTRY TIME",
+
+        "SYMBOL",
+
+        "DIRECTION",
+
+        "LEVEL",
+
+        "SCORE",
+
+        "CONFIDENCE",
+
+
+        "MARKET SCORE",
+
+        "DERIVATIVES SCORE",
+
+        "EXHAUSTION SCORE",
+
+
+        "ENTRY",
+
+        "STOP LOSS",
+
+        "TP1",
+
+        "TP2",
+
+
+
+
+        "SMART MONEY DIRECTION",
+
+        "SMART MONEY SCORE",
+
+        "SMART MONEY CONFIDENCE",
+
+        "SMART MONEY REASON",
+
+
+
+
+        "AI APPROVED",
+
+        "AI CONFIDENCE",
+
+        "AI SUMMARY",
+
+        "AI REASON",
+
+        "AI MODEL",
+
+        "AI RISK",
+
+        "AI LATENCY",
+
+
+
+
+        "ENTRY CANDLE INDEX",
+
+        "ENTRY OPEN",
+
+        "ENTRY HIGH",
+
+        "ENTRY LOW",
+
+        "ENTRY CLOSE",
+
+
+
+
+        "RESULT",
+
+        "EXIT PRICE",
+
+        "EXIT OPEN TIME",
+
+        "EXIT TIME",
+
+        "PNL %",
+
+
+
+        "FIRST LEVEL HIT",
+
+
+
+        "MFE %",
+
+        "MAE %",
+
+
+
+        "HOLD CANDLES",
+
+        "EXIT CANDLE INDEX",
+
+        "HOLD MINUTES",
+
+
+
+        "EXIT REASON",
+
+
+        "REASON"
+
+    ]
+
+
+
+
+    ws.append(
+
+        FINAL_HEADERS
+
+    )
+
+
+
+
+
+    for signal in signals:
+
+
+
+        try:
+
+
+
+            print(
+
+                "Testing",
+
+                signal.get(
+                    "SYMBOL"
+                )
+
+            )
+
+
+
+
+
+            result = check_trade(
+
+                signal
+
+            )
+
+
+
+            if not result:
+
+
+                continue
+
+
+
+
+
+
+            ws.append([
+
+
+
+
+                signal.get(
+                    "TIME"
+                ),
+
+
+
+                signal.get(
+                    "SYMBOL"
+                ),
+
+
+
+                signal.get(
+                    "DIRECTION"
+                ),
+
+
+
+                signal.get(
+                    "LEVEL"
+                ),
+
+
+
+                signal.get(
+                    "SCORE"
+                ),
+
+
+
+                signal.get(
+                    "CONFIDENCE"
+                ),
+
+
+
+
+                signal.get(
+                    "MARKET SCORE"
+                ),
+
+
+
+                signal.get(
+                    "DERIVATIVES SCORE"
+                ),
+
+
+
+                signal.get(
+                    "EXHAUSTION SCORE"
+                ),
+
+
+
+
+
+                signal.get(
+                    "ENTRY"
+                ),
+
+
+
+                signal.get(
+                    "STOP LOSS"
+                ),
+
+
+
+                signal.get(
+                    "TP1"
+                ),
+
+
+
+                signal.get(
+                    "TP2"
+                ),
+
+
+
+
+
+                result.get(
+                    "SMART MONEY DIRECTION"
+                ),
+
+
+
+                result.get(
+                    "SMART MONEY SCORE"
+                ),
+
+
+
+                result.get(
+                    "SMART MONEY CONFIDENCE"
+                ),
+
+
+
+                result.get(
+                    "SMART MONEY REASON"
+                ),
+
+
+
+
+
+                result.get(
+                    "AI APPROVED"
+                ),
+
+
+
+                result.get(
+                    "AI CONFIDENCE"
+                ),
+
+
+
+                result.get(
+                    "AI SUMMARY"
+                ),
+
+
+
+                result.get(
+                    "AI REASON"
+                ),
+
+
+
+                result.get(
+                    "AI MODEL"
+                ),
+
+
+
+                result.get(
+                    "AI RISK"
+                ),
+
+
+
+                result.get(
+                    "AI LATENCY"
+                ),
+
+
+
+
+
+                result.get(
+                    "ENTRY CANDLE INDEX"
+                ),
+
+
+
+                result.get(
+                    "ENTRY OPEN"
+                ),
+
+
+
+                result.get(
+                    "ENTRY HIGH"
+                ),
+
+
+
+                result.get(
+                    "ENTRY LOW"
+                ),
+
+
+
+                result.get(
+                    "ENTRY CLOSE"
+                ),
+
+
+
+
+
+                result.get(
+                    "RESULT"
+                ),
+
+
+
+                result.get(
+                    "EXIT PRICE"
+                ),
+
+
+
+                result.get(
+                    "EXIT OPEN TIME"
+                ),
+
+
+
+                result.get(
+                    "EXIT TIME"
+                ),
+
+
+
+                result.get(
+                    "PNL %"
+                ),
+
+
+
+
+
+                result.get(
+                    "FIRST LEVEL HIT"
+                ),
+
+
+
+                result.get(
+                    "MFE %"
+                ),
+
+
+
+                result.get(
+                    "MAE %"
+                ),
+
+
+
+
+
+                result.get(
+                    "HOLD CANDLES"
+                ),
+
+
+
+                result.get(
+                    "EXIT CANDLE INDEX"
+                ),
+
+
+
+                result.get(
+                    "HOLD MINUTES"
+                ),
+
+
+
+
+
+                result.get(
+                    "EXIT REASON"
+                ),
+
+
+
+                signal.get(
+                    "REASON"
+                )
+
+
+
+            ])
+
+
+
+
+
+        except Exception as e:
+
+
+
+            print(
+
+                "TRADE ERROR:",
+
+                signal.get(
+                    "SYMBOL"
+                ),
+
+                e
+
+            )
+
+
+
+            continue
+
+
+
+
+
+
+
+    wb.save(
+
+        OUTPUT_FILE
+
+    )
+
+
+
+
+
+    print()
+
+    print(
+        "BACKTEST V4.5 AI LOGGER PATCH COMPLETE"
+    )
+
+
+    print(
+        OUTPUT_FILE
+    )
+
+
+
+    return OUTPUT_FILE
+
+
+
+
+
+# ============================================================
+# DIRECT RUN
+# ============================================================
+
+if __name__ == "__main__":
+
+
+    run_backtest()
+
+
+============================================================
+FILE: core\backtest_report.py
+SIZE: 15513 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER V8.9
+# BACKTEST REPORT ENGINE V7 FINAL
+#
+# AI LOGGER + SMART MONEY REPORT
+#
+# ONLY REPORT LAYER
+#
+# NO STRATEGY CHANGE
+# NO SCORE CHANGE
+# NO DECISION CHANGE
+# ============================================================
+
+
+import os
+import sys
+
+from openpyxl import (
+    Workbook,
+    load_workbook
+)
+
+from statistics import mean
+
+
+# ============================================================
+# PROJECT ROOT
+# ============================================================
+
+def get_project_root():
+
+    if getattr(sys, "frozen", False):
+
+        return os.path.dirname(
+            sys.executable
+        )
+
+
+    return os.path.dirname(
+        os.path.dirname(
+            os.path.abspath(__file__)
+        )
+    )
+
+
+
+BASE_DIR = get_project_root()
+
+os.chdir(BASE_DIR)
+
+
+
+# ============================================================
+# PATHS
+# ============================================================
+
+DATA_DIR = os.path.join(
+    BASE_DIR,
+    "data"
+)
+
+
+INPUT_FILE = os.path.join(
+    DATA_DIR,
+    "backtest_results.xlsx"
+)
+
+
+OUTPUT_FILE = os.path.join(
+    DATA_DIR,
+    "performance_report.xlsx"
+)
+
+
+
+# ============================================================
+# HELPERS
+# ============================================================
+
+def safe_float(value):
+
+    try:
+
+        return float(value)
+
+    except:
+
+        return 0.0
+
+
+
+def safe_mean(values):
+
+    if not values:
+
+        return 0
+
+
+    return round(
+        mean(values),
+        2
+    )
+
+
+
+def percentage(value,total):
+
+    if total == 0:
+
+        return 0
+
+
+    return round(
+        (value / total) * 100,
+        2
+    )
+
+
+
+# ============================================================
+# LOAD BACKTEST
+# ============================================================
+
+def load_results():
+
+    if not os.path.exists(INPUT_FILE):
+
+        print(
+            "BACKTEST FILE NOT FOUND:",
+            INPUT_FILE
+        )
+
+        return []
+
+
+
+    wb = load_workbook(
+        INPUT_FILE
+    )
+
+
+    ws = wb.active
+
+
+    headers = [
+
+        c.value
+
+        for c in ws[1]
+
+    ]
+
+
+    results = []
+
+
+
+    for row in ws.iter_rows(
+        min_row=2,
+        values_only=True
+    ):
+
+
+        results.append(
+
+            dict(
+
+                zip(
+
+                    headers,
+
+                    row
+
+                )
+
+            )
+
+        )
+
+
+    return results
+
+
+
+# ============================================================
+# MAIN ANALYSIS
+# ============================================================
+
+def build_report():
+
+
+    trades = load_results()
+
+
+
+    if not trades:
+
+
+        print(
+            "NO BACKTEST DATA"
+        )
+
+        return False
+
+
+
+    total = len(trades)
+
+
+    closed = 0
+
+    wins = 0
+
+    losses = 0
+
+
+    total_pnl = 0
+
+
+    pnl_values = []
+
+
+    ai_conf = []
+
+    ai_latency = []
+
+
+    sm_scores = []
+
+    sm_conf = []
+
+
+
+    ai_true = 0
+
+    ai_false = 0
+
+
+
+    sm_long = 0
+
+    sm_short = 0
+
+
+
+    levels = {}
+
+    directions = {}
+
+    ai_models = {}
+
+
+
+    conflict = []
+
+
+
+    for trade in trades:
+
+
+
+        result = str(
+
+            trade.get(
+
+                "RESULT",
+
+                ""
+
+            )
+
+        )
+
+
+
+        pnl = safe_float(
+
+            trade.get(
+
+                "PNL %"
+
+            )
+
+        )
+
+
+
+        total_pnl += pnl
+
+
+        pnl_values.append(
+            pnl
+        )
+
+
+
+        if result != "NO HIT":
+
+            closed += 1
+
+
+
+        if result in (
+
+            "TP1 HIT",
+
+            "TP2 HIT"
+
+        ):
+
+            wins += 1
+
+
+
+        elif result == "STOP LOSS":
+
+            losses += 1
+
+
+
+        # ==========================
+        # AI
+        # ==========================
+
+
+        ai = str(
+
+            trade.get(
+
+                "AI APPROVED",
+
+                ""
+
+            )
+
+        )
+
+
+        if ai.upper() == "TRUE":
+
+            ai_true += 1
+
+
+        elif ai:
+
+            ai_false += 1
+
+
+
+        ai_conf.append(
+
+            safe_float(
+
+                trade.get(
+
+                    "AI CONFIDENCE"
+
+                )
+
+            )
+
+        )
+
+
+        ai_latency.append(
+
+            safe_float(
+
+                trade.get(
+
+                    "AI LATENCY"
+
+                )
+
+            )
+
+        )
+
+
+
+        model = trade.get(
+
+            "AI MODEL",
+
+            "UNKNOWN"
+
+        )
+
+
+        ai_models[model] = (
+
+            ai_models.get(
+
+                model,
+
+                0
+
+            )
+
+            + 1
+
+        )
+
+
+
+        # ==========================
+        # SMART MONEY
+        # ==========================
+
+
+        sm_direction = trade.get(
+
+            "SMART MONEY DIRECTION",
+
+            ""
+
+        )
+
+
+        if sm_direction == "LONG":
+
+            sm_long += 1
+
+
+        elif sm_direction == "SHORT":
+
+            sm_short += 1
+
+
+
+        sm_scores.append(
+
+            safe_float(
+
+                trade.get(
+
+                    "SMART MONEY SCORE"
+
+                )
+
+            )
+
+        )
+
+
+
+        sm_conf.append(
+
+            safe_float(
+
+                trade.get(
+
+                    "SMART MONEY CONFIDENCE"
+
+                )
+
+            )
+
+        )
+
+
+
+        # ==========================
+        # CONFLICT
+        # ==========================
+
+
+        direction = trade.get(
+
+            "DIRECTION"
+
+        )
+
+
+        if (
+
+            direction
+
+            and
+
+            sm_direction
+
+            and
+
+            direction != sm_direction
+
+        ):
+
+
+            conflict.append(
+
+                [
+
+                    trade.get("SYMBOL"),
+
+                    direction,
+
+                    sm_direction,
+
+                    result,
+
+                    pnl
+
+                ]
+
+            )
+
+
+
+        # ==========================
+        # LEVEL
+        # ==========================
+
+
+        level = trade.get(
+
+            "LEVEL",
+
+            "UNKNOWN"
+
+        )
+
+
+        if level not in levels:
+
+
+            levels[level] = []
+
+
+        levels[level].append(
+
+            pnl
+
+        )
+
+
+
+        # ==========================
+        # DIRECTION
+        # ==========================
+
+
+        if direction not in directions:
+
+
+            directions[direction] = []
+
+
+
+        directions[direction].append(
+
+            pnl
+
+        )
+
+
+
+    # Ø§Ø¯Ø§Ù…Ù‡ Ø¯Ø± Ù‚Ø³Ù…Øª 2/3    # ============================================================
+    # CREATE EXCEL
+    # ============================================================
+
+
+    if not os.path.exists(DATA_DIR):
+
+        os.makedirs(
+            DATA_DIR
+        )
+
+
+
+    wb = Workbook()
+
+
+
+    # ============================================================
+    # SUMMARY
+    # ============================================================
+
+
+    ws = wb.active
+
+    ws.title = "Summary"
+
+
+
+    ws.append(
+
+        [
+
+            "METRIC",
+
+            "VALUE"
+
+        ]
+
+    )
+
+
+
+    summary_rows = [
+
+        (
+
+            "TOTAL SIGNALS",
+
+            total
+
+        ),
+
+        (
+
+            "CLOSED TRADES",
+
+            closed
+
+        ),
+
+        (
+
+            "WIN RATE %",
+
+            percentage(
+
+                wins,
+
+                closed
+
+            )
+
+        ),
+
+        (
+
+            "WINS",
+
+            wins
+
+        ),
+
+        (
+
+            "LOSSES",
+
+            losses
+
+        ),
+
+        (
+
+            "TOTAL PNL %",
+
+            round(
+
+                total_pnl,
+
+                2
+
+            )
+
+        ),
+
+        (
+
+            "AVERAGE PNL %",
+
+            round(
+
+                total_pnl / total,
+
+                2
+
+            )
+
+            if total
+
+            else 0
+
+        ),
+
+        (
+
+            "AI APPROVED",
+
+            ai_true
+
+        ),
+
+        (
+
+            "AI REJECTED",
+
+            ai_false
+
+        ),
+
+        (
+
+            "AI AVG CONFIDENCE",
+
+            safe_mean(
+
+                ai_conf
+
+            )
+
+        ),
+
+        (
+
+            "AI AVG LATENCY",
+
+            safe_mean(
+
+                ai_latency
+
+            )
+
+        ),
+
+        (
+
+            "SMART MONEY AVG SCORE",
+
+            safe_mean(
+
+                sm_scores
+
+            )
+
+        ),
+
+        (
+
+            "SMART MONEY AVG CONF",
+
+            safe_mean(
+
+                sm_conf
+
+            )
+
+        ),
+
+        (
+
+            "SMART MONEY LONG",
+
+            sm_long
+
+        ),
+
+        (
+
+            "SMART MONEY SHORT",
+
+            sm_short
+
+        )
+
+    ]
+
+
+
+    for row in summary_rows:
+
+        ws.append(row)
+
+
+
+
+
+    # ============================================================
+    # LEVEL ANALYSIS
+    # ============================================================
+
+
+    ws2 = wb.create_sheet(
+
+        "Levels"
+
+    )
+
+
+    ws2.append(
+
+        [
+
+            "LEVEL",
+
+            "TRADES",
+
+            "TOTAL PNL",
+
+            "AVG PNL"
+
+        ]
+
+    )
+
+
+
+    for level, values in levels.items():
+
+
+        ws2.append(
+
+            [
+
+                level,
+
+                len(values),
+
+                round(
+
+                    sum(values),
+
+                    2
+
+                ),
+
+                safe_mean(
+
+                    values
+
+                )
+
+            ]
+
+        )
+
+
+
+
+
+    # ============================================================
+    # DIRECTION ANALYSIS
+    # ============================================================
+
+
+    ws3 = wb.create_sheet(
+
+        "Directions"
+
+    )
+
+
+
+    ws3.append(
+
+        [
+
+            "DIRECTION",
+
+            "TRADES",
+
+            "TOTAL PNL",
+
+            "AVG PNL"
+
+        ]
+
+    )
+
+
+
+    for direction, values in directions.items():
+
+
+        ws3.append(
+
+            [
+
+                direction,
+
+                len(values),
+
+                round(
+
+                    sum(values),
+
+                    2
+
+                ),
+
+                safe_mean(
+
+                    values
+
+                )
+
+            ]
+
+        )
+
+
+
+
+
+    # ============================================================
+    # AI ANALYSIS
+    # ============================================================
+
+
+    ws4 = wb.create_sheet(
+
+        "AI Analysis"
+
+    )
+
+
+
+    ws4.append(
+
+        [
+
+            "AI MODEL",
+
+            "CALLS"
+
+        ]
+
+    )
+
+
+
+    for model,count in ai_models.items():
+
+
+        ws4.append(
+
+            [
+
+                model,
+
+                count
+
+            ]
+
+        )
+
+
+
+
+
+    # ============================================================
+    # SMART MONEY ANALYSIS
+    # ============================================================
+
+
+    ws5 = wb.create_sheet(
+
+        "Smart Money Analysis"
+
+    )
+
+
+
+    ws5.append(
+
+        [
+
+            "METRIC",
+
+            "VALUE"
+
+        ]
+
+    )
+
+
+
+    sm_rows = [
+
+        (
+
+            "LONG SIGNALS",
+
+            sm_long
+
+        ),
+
+        (
+
+            "SHORT SIGNALS",
+
+            sm_short
+
+        ),
+
+        (
+
+            "AVERAGE SCORE",
+
+            safe_mean(
+
+                sm_scores
+
+            )
+
+        ),
+
+        (
+
+            "AVERAGE CONFIDENCE",
+
+            safe_mean(
+
+                sm_conf
+
+            )
+
+        )
+
+    ]
+
+
+
+    for row in sm_rows:
+
+
+        ws5.append(row)
+
+
+
+
+
+    # ============================================================
+    # AI - SMART MONEY CONFLICT
+    # ============================================================
+
+
+    ws6 = wb.create_sheet(
+
+        "AI-SM Conflict"
+
+    )
+
+
+
+    ws6.append(
+
+        [
+
+            "SYMBOL",
+
+            "HUNTER",
+
+            "SMART MONEY",
+
+            "RESULT",
+
+            "PNL %"
+
+        ]
+
+    )
+
+
+
+    for item in conflict:
+
+
+        ws6.append(item)
+
+
+
+
+
+    # ============================================================
+    # EXIT ANALYSIS
+    # ============================================================
+
+
+    ws7 = wb.create_sheet(
+
+        "Exit Analysis"
+
+    )
+
+
+
+    ws7.append(
+
+        [
+
+            "RESULT",
+
+            "COUNT",
+
+            "TOTAL PNL"
+
+        ]
+
+    )
+
+
+
+    exits = {}
+
+
+
+    for trade in trades:
+
+
+        result = trade.get(
+
+            "RESULT",
+
+            "UNKNOWN"
+
+        )
+
+
+        pnl = safe_float(
+
+            trade.get(
+
+                "PNL %"
+
+            )
+
+        )
+
+
+        if result not in exits:
+
+
+            exits[result] = []
+
+
+
+        exits[result].append(
+
+            pnl
+
+        )
+
+
+
+    for name, values in exits.items():
+
+
+        ws7.append(
+
+            [
+
+                name,
+
+                len(values),
+
+                round(
+
+                    sum(values),
+
+                    2
+
+                )
+
+            ]
+
+        )
+
+
+
+
+
+    # Ø§Ø¯Ø§Ù…Ù‡ Ø¯Ø± Ù‚Ø³Ù…Øª 3/3    # ============================================================
+    # AUTO COLUMN WIDTH
+    # ============================================================
+
+
+    for sheet in wb:
+
+
+        for column_cells in sheet.columns:
+
+
+            max_length = 0
+
+
+            column_letter = (
+
+                column_cells[0]
+
+                .column_letter
+
+            )
+
+
+            for cell in column_cells:
+
+
+                if cell.value is not None:
+
+
+                    max_length = max(
+
+                        max_length,
+
+                        len(
+
+                            str(
+
+                                cell.value
+
+                            )
+
+                        )
+
+                    )
+
+
+
+            sheet.column_dimensions[
+
+                column_letter
+
+            ].width = max_length + 3
+
+
+
+            # Freeze Header
+
+            sheet.freeze_panes = "A2"
+
+
+
+
+
+    # ============================================================
+    # SAVE REPORT
+    # ============================================================
+
+
+    wb.save(
+
+        OUTPUT_FILE
+
+    )
+
+
+
+    print()
+
+    print("=" * 60)
+
+    print(
+
+        "MEMEHUNTER V8.9 PERFORMANCE REPORT V7 CREATED"
+
+    )
+
+    print(
+
+        OUTPUT_FILE
+
+    )
+
+    print("=" * 60)
+
+
+
+    return True
+
+
+
+
+
+# ============================================================
+# DIRECT RUN
+# ============================================================
+
+
+if __name__ == "__main__":
+
+
+    print("=" * 60)
+
+    print(
+
+        "MEMEHUNTER V8.9 BACKTEST REPORT ENGINE V7 FINAL"
+
+    )
+
+    print("=" * 60)
+
+
+
+    build_report()
+
+
+============================================================
+FILE: core\scheduler.py
+SIZE: 2106 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER V7.5
+# AUTO SCANNER SCHEDULER
+# ============================================================
+
+
+import time
+import traceback
+from datetime import datetime
+
+
+
+# Scan interval
+SCAN_INTERVAL = 30 * 60
+
+
+
+# ============================================================
+# TIME
+# ============================================================
+
+
+def get_time():
+
+    return datetime.now().strftime(
+        "%Y-%m-%d %H:%M:%S"
+    )
+
+
+
+
+# ============================================================
+# AUTO RUNNER
+# ============================================================
+
+
+def run_scheduler(scan_function):
+
+
+    scan_number = 1
+
+
+
+    print("\n")
+    print("=" * 60)
+    print("MEMEHUNTER V7.5 AUTO SCANNER")
+    print("=" * 60)
+
+
+
+    while True:
+
+
+        try:
+
+
+            print("\n")
+            print("=" * 60)
+
+            print(
+                f"SCAN #{scan_number}"
+            )
+
+
+            print(
+                "START:",
+                get_time()
+            )
+
+
+            print("=" * 60)
+
+
+
+            # RUN MAIN SCAN
+
+            scan_function()
+
+
+
+            print("\n")
+            print(
+                "SCAN FINISHED:",
+                get_time()
+            )
+
+
+
+        except Exception as e:
+
+
+            print(
+                "\nSCHEDULER ERROR:",
+                e
+            )
+
+
+            traceback.print_exc()
+
+
+
+        print("\n")
+
+
+        print(
+            "NEXT SCAN IN 30 MINUTES"
+        )
+
+
+        print(
+            "-" * 60
+        )
+
+
+
+        scan_number += 1
+
+
+
+        # countdown
+
+        for remaining in range(
+            SCAN_INTERVAL,
+            0,
+            -1
+        ):
+
+
+            minutes = remaining // 60
+
+            seconds = remaining % 60
+
+
+            print(
+
+                f"\rNext scan: {minutes:02d}:{seconds:02d}",
+
+                end=""
+
+            )
+
+
+            time.sleep(1)
+
+
+
+        print("\n")
+
+
+============================================================
+FILE: old_v6_backup\confirmation.py
+SIZE: 6038 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER AI V6
+# SMART REVERSAL CONFIRMATION ENGINE
+# PUMP / DUMP REVERSAL LOGIC
+# ============================================================
+
+
+def confirm_reversal(df, signal):
+
+
+    result = {
+
+        "confirmed": False,
+
+        "score": 0,
+
+        "reasons": []
+
+    }
+
+
+
+    if df is None or len(df) < 30:
+
+        return result
+
+
+
+    try:
+
+
+        current = df.iloc[-1]
+
+        previous = df.iloc[-2]
+
+
+
+        close = float(
+            current["close"]
+        )
+
+
+        open_price = float(
+            current["open"]
+        )
+
+
+        high = float(
+            current["high"]
+        )
+
+
+        low = float(
+            current["low"]
+        )
+
+
+        volume = float(
+            current["volume"]
+        )
+
+
+
+        prev_close = float(
+            previous["close"]
+        )
+
+
+
+
+        # ==============================
+        # EMA
+        # ==============================
+
+
+        ema20 = (
+
+            df["close"]
+
+            .ewm(span=20)
+
+            .mean()
+
+            .iloc[-1]
+
+        )
+
+
+
+        ema50 = (
+
+            df["close"]
+
+            .ewm(span=50)
+
+            .mean()
+
+            .iloc[-1]
+
+        )
+
+
+
+
+        # ==============================
+        # RSI
+        # ==============================
+
+
+        delta = df["close"].diff()
+
+
+        gain = delta.clip(
+            lower=0
+        )
+
+
+        loss = -delta.clip(
+            upper=0
+        )
+
+
+        avg_gain = (
+            gain
+            .rolling(14)
+            .mean()
+        )
+
+
+        avg_loss = (
+            loss
+            .rolling(14)
+            .mean()
+        )
+
+
+        rs = avg_gain / avg_loss.replace(
+            0,
+            1
+        )
+
+
+        rsi = (
+
+            100 -
+            (100 / (1 + rs))
+
+        ).iloc[-1]
+
+
+
+
+        # ==============================
+        # VOLUME
+        # ==============================
+
+
+        avg_volume = (
+
+            df["volume"]
+
+            .rolling(20)
+
+            .mean()
+
+            .iloc[-1]
+
+        )
+
+
+        volume_ratio = (
+
+            volume / avg_volume
+
+            if avg_volume
+
+            else 1
+
+        )
+
+
+
+
+        # ==============================
+        # CANDLE STRUCTURE
+        # ==============================
+
+
+        candle_body = abs(
+            close - open_price
+        )
+
+
+        upper_wick = high - max(
+            close,
+            open_price
+        )
+
+
+        lower_wick = min(
+            close,
+            open_price
+        ) - low
+
+
+
+        # =====================================================
+        # SHORT REVERSAL
+        # =====================================================
+
+
+        if signal == "SHORT":
+
+
+
+            # RSI cooling
+
+            if rsi < 75:
+
+                result["score"] += 15
+
+                result["reasons"].append(
+                    "RSI Cooling"
+                )
+
+
+
+            # price rejected from top
+
+            if upper_wick > candle_body:
+
+                result["score"] += 20
+
+                result["reasons"].append(
+                    "Bearish Rejection Candle"
+                )
+
+
+
+            # EMA weakness
+
+            if close < ema20:
+
+                result["score"] += 20
+
+                result["reasons"].append(
+                    "EMA20 Breakdown"
+                )
+
+
+
+            # volume exhaustion
+
+            if volume_ratio < 1.2:
+
+                result["score"] += 15
+
+                result["reasons"].append(
+                    "Volume Exhaustion"
+                )
+
+
+
+            # bearish trend
+
+            if ema20 < ema50:
+
+                result["score"] += 15
+
+                result["reasons"].append(
+                    "Bearish Structure"
+                )
+
+
+
+            # previous candle failed
+
+            if close < prev_close:
+
+                result["score"] += 15
+
+                result["reasons"].append(
+                    "Momentum Shift"
+                )
+
+
+
+
+
+        # =====================================================
+        # LONG REVERSAL
+        # =====================================================
+
+
+        elif signal == "LONG":
+
+
+
+            if rsi > 25:
+
+                result["score"] += 15
+
+                result["reasons"].append(
+                    "RSI Recovery"
+                )
+
+
+
+            if lower_wick > candle_body:
+
+                result["score"] += 20
+
+                result["reasons"].append(
+                    "Bullish Rejection Candle"
+                )
+
+
+
+            if close > ema20:
+
+                result["score"] += 20
+
+                result["reasons"].append(
+                    "EMA20 Recovery"
+                )
+
+
+
+            if volume_ratio < 1.2:
+
+                result["score"] += 15
+
+                result["reasons"].append(
+                    "Selling Pressure Reduced"
+                )
+
+
+
+            if ema20 > ema50:
+
+                result["score"] += 15
+
+                result["reasons"].append(
+                    "Bullish Structure"
+                )
+
+
+
+            if close > prev_close:
+
+                result["score"] += 15
+
+                result["reasons"].append(
+                    "Momentum Shift"
+                )
+
+
+
+
+
+        # ==============================
+        # LIMIT SCORE
+        # ==============================
+
+
+        if result["score"] > 100:
+
+            result["score"] = 100
+
+
+
+
+        if result["score"] >= 50:
+
+            result["confirmed"] = True
+
+
+
+
+        return result
+
+
+
+
+    except Exception as e:
+
+
+        print(
+            "CONFIRMATION ERROR:",
+            e
+        )
+
+
+        return result
+
+
+============================================================
+FILE: old_v6_backup\direction.py
+SIZE: 1635 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER AI V2
+# DIRECTION ENGINE V1
+# PUMP / DUMP LOGIC
+# ============================================================
+
+
+
+def detect_direction(candidate):
+
+
+    result = {
+
+
+        "side": "NEUTRAL",
+
+
+        "type": candidate.get(
+            "type",
+            ""
+        ),
+
+
+        "bonus": 0,
+
+
+        "reason": []
+
+    }
+
+
+
+    change = candidate.get(
+        "change",
+        0
+    )
+
+
+
+    # ========================================================
+    # PUMP -> SHORT HUNT
+    # ========================================================
+
+
+    if candidate.get("type") == "PUMP":
+
+
+        result["side"] = "SHORT"
+
+
+
+        result["bonus"] += 15
+
+
+
+        result["reason"].append(
+
+            "Strong Pump Reversal Candidate"
+
+        )
+
+
+
+        if change > 50:
+
+
+            result["bonus"] += 10
+
+
+            result["reason"].append(
+
+                "Extreme Pump Extension"
+
+            )
+
+
+
+    # ========================================================
+    # DUMP -> LONG HUNT
+    # ========================================================
+
+
+    elif candidate.get("type") == "DUMP":
+
+
+        result["side"] = "LONG"
+
+
+
+        result["bonus"] += 15
+
+
+
+        result["reason"].append(
+
+            "Strong Dump Recovery Candidate"
+
+        )
+
+
+
+        if change < -30:
+
+
+            result["bonus"] += 10
+
+
+            result["reason"].append(
+
+                "Extreme Dump Extension"
+
+            )
+
+
+
+
+    return result
+
+
+============================================================
+FILE: old_v6_backup\risk.py
+SIZE: 4293 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER AI V3
+# SMART RISK ENGINE V2
+# ATR STYLE TRADE PLAN
+# ============================================================
+
+
+def calculate_risk_reward(signal, probability, price=None, atr=None):
+
+
+    if price is None:
+
+        price = 1
+
+
+
+    if atr is None:
+
+        atr = price * 0.01
+
+
+
+
+
+    # ========================================================
+    # LONG
+    # ========================================================
+
+
+    if signal == "LONG":
+
+
+
+        if probability >= 85:
+
+
+            stop_distance = atr * 2.5
+
+            tp1_distance = atr * 4
+
+            tp2_distance = atr * 7
+
+
+
+        elif probability >= 70:
+
+
+            stop_distance = atr * 2
+
+            tp1_distance = atr * 3
+
+            tp2_distance = atr * 5
+
+
+
+        else:
+
+
+            stop_distance = atr * 1.5
+
+            tp1_distance = atr * 2
+
+            tp2_distance = atr * 3
+
+
+
+
+
+        return {
+
+
+            "entry": round(price, 8),
+
+
+            "stop_loss":
+                round(price - stop_distance, 8),
+
+
+            "tp1":
+                round(price + tp1_distance, 8),
+
+
+            "tp2":
+                round(price + tp2_distance, 8),
+
+
+            "risk_reward":
+                "1:3"
+
+
+        }
+
+
+
+
+
+    # ========================================================
+    # SHORT
+    # ========================================================
+
+
+    elif signal == "SHORT":
+
+
+
+        if probability >= 85:
+
+
+            stop_distance = atr * 2.5
+
+            tp1_distance = atr * 4
+
+            tp2_distance = atr * 7
+
+
+
+        elif probability >= 70:
+
+
+            stop_distance = atr * 2
+
+            tp1_distance = atr * 3
+
+            tp2_distance = atr * 5
+
+
+
+        else:
+
+
+            stop_distance = atr * 1.5
+
+            tp1_distance = atr * 2
+
+            tp2_distance = atr * 3
+
+
+
+
+
+        return {
+
+
+            "entry": round(price, 8),
+
+
+            "stop_loss":
+                round(price + stop_distance, 8),
+
+
+            "tp1":
+                round(price - tp1_distance, 8),
+
+
+            "tp2":
+                round(price - tp2_distance, 8),
+
+
+            "risk_reward":
+                "1:3"
+
+
+        }
+
+
+
+
+
+    return None
+
+
+
+
+
+
+
+# ============================================================
+# FINAL SIGNAL ENGINE
+# ============================================================
+
+
+def final_signal(data):
+
+
+    long_prob = data.get(
+        "long_probability",
+        0
+    )
+
+
+    short_prob = data.get(
+        "short_probability",
+        0
+    )
+
+
+
+    if long_prob > short_prob:
+
+
+        signal = "LONG"
+
+        score = long_prob
+
+        reason = data.get(
+            "long_reasons",
+            []
+        )
+
+
+
+    else:
+
+
+        signal = "SHORT"
+
+        score = short_prob
+
+        reason = data.get(
+            "short_reasons",
+            []
+        )
+
+
+
+
+    if score >= 85:
+
+
+        quality = "ðŸ”¥ SNIPER SETUP"
+
+
+
+    elif score >= 70:
+
+
+        quality = "âš¡ HIGH QUALITY"
+
+
+
+    elif score >= 55:
+
+
+        quality = "WATCHLIST"
+
+
+
+    else:
+
+
+        quality = "EARLY SETUP"
+
+
+
+
+
+    return {
+
+
+        "signal": signal,
+
+
+        "score": score,
+
+
+        "quality": quality,
+
+
+        "reason": reason
+
+
+    }
+
+
+
+
+
+
+
+# ============================================================
+# COMPATIBILITY TRADE PLAN
+# ============================================================
+
+
+def create_trade_plan(signal):
+
+
+
+    if signal == "LONG":
+
+
+
+        return {
+
+
+            "side": "LONG",
+
+
+            "entry": "MARKET",
+
+
+            "stop_loss": "-ATR",
+
+
+            "take_profit_1": "+ATR x4",
+
+
+            "take_profit_2": "+ATR x7",
+
+
+        }
+
+
+
+
+    elif signal == "SHORT":
+
+
+
+        return {
+
+
+            "side": "SHORT",
+
+
+            "entry": "MARKET",
+
+
+            "stop_loss": "+ATR",
+
+
+            "take_profit_1": "-ATR x4",
+
+
+            "take_profit_2": "-ATR x7",
+
+
+        }
+
+
+
+
+    return None
+
+
+============================================================
+FILE: old_v6_backup\strategy.py
+SIZE: 3596 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER AI V2
+# STRATEGY ENGINE V8
+# WITH MARKET CONTEXT
+# ============================================================
+
+
+from probability import (
+    calculate_probability,
+    get_signal
+)
+
+
+from context import (
+    analyze_market_context
+)
+
+
+
+# ============================================================
+# Analyze Symbol
+# ============================================================
+
+
+def analyze_symbol(
+    symbol,
+    indicators,
+    market_data=None,
+    df=None
+):
+
+
+    # --------------------------------------------------------
+    # Market Context Analysis
+    # --------------------------------------------------------
+
+    if df is not None:
+
+
+        context = analyze_market_context(
+            df
+        )
+
+
+        indicators["pump_score"] = context.get(
+            "pump_score",
+            0
+        )
+
+
+        indicators["dump_score"] = context.get(
+            "dump_score",
+            0
+        )
+
+
+        indicators["context_reasons"] = context.get(
+            "reasons",
+            []
+        )
+
+
+
+    # --------------------------------------------------------
+    # Probability Calculation
+    # --------------------------------------------------------
+
+
+    probability = calculate_probability(
+
+        indicators,
+
+        market_data
+
+    )
+
+
+
+    signal = get_signal(
+        probability
+    )
+
+
+
+    result = {
+
+
+        "symbol": symbol,
+
+
+        "signal": signal,
+
+
+        "long_probability":
+            probability["long_probability"],
+
+
+        "short_probability":
+            probability["short_probability"],
+
+
+
+        "long_reasons":
+            probability["long_reasons"],
+
+
+
+        "short_reasons":
+            probability["short_reasons"],
+
+
+    }
+
+
+
+    return result
+
+
+
+
+
+# ============================================================
+# Trade Plan
+# ============================================================
+
+
+def create_trade_plan(signal_data):
+
+
+    signal = signal_data["signal"]
+
+
+
+    if signal == "LONG":
+
+
+        return {
+
+
+            "side": "LONG",
+
+
+            "entry": "CURRENT PRICE",
+
+
+            "stop_loss": "-2%",
+
+
+            "take_profit_1": "+3%",
+
+
+            "take_profit_2": "+5%"
+
+
+        }
+
+
+
+
+    elif signal == "SHORT":
+
+
+        return {
+
+
+            "side": "SHORT",
+
+
+            "entry": "CURRENT PRICE",
+
+
+            "stop_loss": "+2%",
+
+
+            "take_profit_1": "-3%",
+
+
+            "take_profit_2": "-5%"
+
+
+        }
+
+
+
+    return None
+
+
+
+
+
+# ============================================================
+# Display Signal
+# ============================================================
+
+
+def print_signal(signal_data):
+
+
+    print("\nðŸ”¥ MEMEHUNTER SIGNAL")
+
+    print("-" * 50)
+
+
+
+    print(
+        "SYMBOL:",
+        signal_data["symbol"]
+    )
+
+
+    print(
+        "SIDE:",
+        signal_data["signal"]
+    )
+
+
+
+    print(
+        "LONG:",
+        signal_data["long_probability"],
+        "%"
+    )
+
+
+
+    print(
+        "SHORT:",
+        signal_data["short_probability"],
+        "%"
+    )
+
+
+
+    if signal_data["signal"] == "LONG":
+
+
+        print(
+            "REASONS:",
+            signal_data["long_reasons"]
+        )
+
+
+
+    elif signal_data["signal"] == "SHORT":
+
+
+        print(
+            "REASONS:",
+            signal_data["short_reasons"]
+        )
+
+
+============================================================
+FILE: scanners_v7\confidence_filter.py
+SIZE: 915 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER V7
+# CONFIDENCE FILTER
+#
+# Converts score into signal quality
+#
+# ============================================================
+
+
+def evaluate_confidence(
+        score,
+        side,
+        reasons
+):
+
+
+    status = "IGNORE"
+
+
+    # ===============================
+    # STRONG SIGNAL
+    # ===============================
+
+    if score >= 40:
+
+        status = "STRONG"
+
+
+
+    # ===============================
+    # WATCH LIST
+    # ===============================
+
+    elif score >= 25:
+
+        status = "WATCH"
+
+
+
+    # ===============================
+    # IGNORE
+    # ===============================
+
+    else:
+
+        status = "IGNORE"
+
+
+
+    return {
+
+
+        "side": side,
+
+
+        "score": score,
+
+
+        "status": status,
+
+
+        "reasons": reasons
+
+    }
+
+
+============================================================
+FILE: scanners_v7\derivatives_engine.py
+SIZE: 4311 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER V7
+# DERIVATIVES AI ENGINE
+#
+# Funding + Open Interest + Volume Spike
+# ============================================================
+
+
+from api.funding import get_funding_rate
+from api.open_interest import get_oi_change
+from api.volume_spike import get_volume_spike
+
+
+
+def calculate_derivatives_score(symbol):
+
+
+    long_score = 0
+    short_score = 0
+
+
+    long_reasons = []
+    short_reasons = []
+
+
+
+    # ========================================================
+    # FETCH DATA
+    # ========================================================
+
+
+    try:
+
+        funding = get_funding_rate(symbol)
+
+    except:
+
+        funding = 0
+
+
+
+    try:
+
+        oi_change = get_oi_change(symbol)
+
+    except:
+
+        oi_change = 0
+
+
+
+    try:
+
+        volume_data = get_volume_spike(symbol)
+
+        volume_score = volume_data.get(
+            "score",
+            0
+        )
+
+        volume_spike = volume_data.get(
+            "spike",
+            0
+        )
+
+
+    except:
+
+        volume_score = 0
+        volume_spike = 0
+
+
+
+    # ========================================================
+    # FUNDING ANALYSIS
+    # ========================================================
+
+
+    if funding >= 0.03:
+
+
+        short_score += 10
+
+        short_reasons.append(
+            "Extreme Positive Funding"
+        )
+
+
+    elif funding >= 0.015:
+
+
+        short_score += 5
+
+        short_reasons.append(
+            "Positive Funding Crowd"
+        )
+
+
+
+    elif funding <= -0.03:
+
+
+        long_score += 10
+
+        long_reasons.append(
+            "Extreme Negative Funding"
+        )
+
+
+    elif funding <= -0.015:
+
+
+        long_score += 5
+
+        long_reasons.append(
+            "Negative Funding Crowd"
+        )
+
+
+
+    # ========================================================
+    # OPEN INTEREST ANALYSIS
+    # ========================================================
+
+
+    if oi_change >= 15:
+
+
+        short_score += 10
+
+        short_reasons.append(
+            "OI Expansion"
+        )
+
+
+    elif oi_change >= 8:
+
+
+        short_score += 5
+
+        short_reasons.append(
+            "OI Rising"
+        )
+
+
+    elif oi_change <= -15:
+
+
+        long_score += 10
+
+        long_reasons.append(
+            "OI Capitulation"
+        )
+
+
+
+    # ========================================================
+    # VOLUME SPIKE ANALYSIS
+    # ========================================================
+
+
+    if volume_spike >= 5:
+
+
+        long_score += 10
+
+        short_score += 10
+
+
+        long_reasons.append(
+            "Whale Volume Spike"
+        )
+
+        short_reasons.append(
+            "Whale Volume Spike"
+        )
+
+
+
+    elif volume_spike >= 3:
+
+
+        long_score += 7
+
+        short_score += 7
+
+
+        long_reasons.append(
+            "Strong Volume Spike"
+        )
+
+        short_reasons.append(
+            "Strong Volume Spike"
+        )
+
+
+
+    elif volume_spike >= 2:
+
+
+        long_score += 4
+
+        short_score += 4
+
+
+        long_reasons.append(
+            "Volume Increase"
+        )
+
+        short_reasons.append(
+            "Volume Increase"
+        )
+
+
+
+    # ========================================================
+    # FINAL RESULT
+    # ========================================================
+
+
+    return {
+
+
+        "symbol":
+            symbol,
+
+
+        "funding":
+            round(
+                funding,
+                6
+            ),
+
+
+        "oi_change":
+            round(
+                oi_change,
+                2
+            ),
+
+
+        "volume_spike":
+            round(
+                volume_spike,
+                2
+            ),
+
+
+        "volume_score":
+            volume_score,
+
+
+        "long_score":
+            min(
+                long_score,
+                30
+            ),
+
+
+        "short_score":
+            min(
+                short_score,
+                30
+            ),
+
+
+        "long_reasons":
+            long_reasons,
+
+
+        "short_reasons":
+            short_reasons
+
+    }
+
+
+============================================================
+FILE: scanners_v7\entry_engine.py
+SIZE: 8995 bytes
+============================================================
+
+# ============================================================
+# MEMEHUNTER V7.4
+# SMART ENTRY ENGINE
+# PART 1 / 4
+# ============================================================
+
+from statistics import mean
+
+
+# ============================================================
+# ATR
+# ============================================================
+
+def calculate_atr(klines):
+
+    if not klines:
+        return 0
+
+    trs = []
+
+    previous_close = None
+
+    for candle in klines:
+
+        high = float(candle["high"])
+        low = float(candle["low"])
+        close = float(candle["close"])
+
+        if previous_close is None:
+
+            tr = high - low
+
+        else:
+
+            tr = max(
+
+                high - low,
+
+                abs(high - previous_close),
+
+                abs(low - previous_close)
+
+            )
+
+        trs.append(tr)
+
+        previous_close = close
+
+    if not trs:
+        return 0
+
+    return mean(trs)
+
+
+# ============================================================
+# CURRENT PRICE
+# ============================================================
+
+def current_price(klines):
+
+    if not klines:
+        return 0
+
+    return float(klines[-1]["close"])
+
+
+# ============================================================
+# SWING HIGH
+# ============================================================
+
+def swing_high(klines):
+
+    if not klines:
+        return 0
+
+    return max(
+
+        float(c["high"])
+
+        for c in klines
+
+    )
+
+
+# ============================================================
+# SWING LOW
+# ============================================================
+
+def swing_low(klines):
+
+    if not klines:
+        return 0
+
+    return min(
+
+        float(c["low"])
+
+        for c in klines
+
+    )
+
+
+# ============================================================
+# RESISTANCE
+# ============================================================
+
+def resistance(klines):
+
+    return swing_high(klines)
+
+
+# ============================================================
+# SUPPORT
+# ============================================================
+
+def support(klines):
+
+    return swing_low(klines)
+# ============================================================
+# MEMEHUNTER V7.4
+# SMART ENTRY ENGINE
+# PART 2 / 4
+# ============================================================
+
+
+# ============================================================
+# MARKET STRUCTURE
+# ============================================================
+
+def market_structure(klines):
+
+    if len(klines) < 10:
+
+        return "NO DATA"
+
+    closes = [
+
+        float(c["close"])
+
+        for c in klines
+
+    ]
+
+    ema_fast = mean(closes[-5:])
+
+    ema_slow = mean(closes[-10:])
+
+    if ema_fast > ema_slow:
+
+        return "UPTREND"
+
+    elif ema_fast < ema_slow:
+
+        return "DOWNTREND"
+
+    return "RANGE"
+
+
+# ============================================================
+# ENTRY ZONE
+# ============================================================
+
+def build_entry_zone(
+
+    side,
+
+    support_price,
+
+    resistance_price,
+
+    atr
+
+):
+
+    if side == "SHORT":
+
+        high = resistance_price
+
+        low = resistance_price - atr * 0.50
+
+    else:
+
+        low = support_price
+
+        high = support_price + atr * 0.50
+
+    # Ø¬Ù„ÙˆÚ¯ÛŒØ±ÛŒ Ø§Ø² Ø¨Ø±Ø¹Ú©Ø³ Ø´Ø¯Ù† Ù…Ø­Ø¯ÙˆØ¯Ù‡
+    if low > high:
+
+        low, high = high, low
+
+    return {
+
+        "low": round(low, 8),
+
+        "high": round(high, 8)
+
+    }
+
+
+# ============================================================
+# DISTANCE TO RESISTANCE
+# ============================================================
+
+def distance_to_resistance(
+
+    price,
+
+    resistance_price
+
+):
+
+    if resistance_price == 0:
+
+        return 999
+
+    return abs(
+
+        resistance_price - price
+
+    )
+
+
+# ============================================================
+# DISTANCE TO SUPPORT
+# ============================================================
+
+def distance_to_support(
+
+    price,
+
+    support_price
+
+):
+
+    if support_price == 0:
+
+        return 999
+
+    return abs(
+
+        price - support_price
+
+    )
+# ============================================================
+# MEMEHUNTER V7.4
+# SMART ENTRY ENGINE
+# PART 3 / 4
+# ============================================================
+
+
+# ============================================================
+# ENTRY CONFIRMATION
+# ============================================================
+
+def evaluate_entry(
+
+    side,
+
+    current,
+
+    support_price,
+
+    resistance_price,
+
+    atr,
+
+    structure
+
+):
+
+    confirmed = False
+
+    quality = "LOW"
+
+    confirm_reason = None
+
+    reject_reason = None
+
+
+    # --------------------------------------------------------
+    # SHORT
+    # --------------------------------------------------------
+
+    if side == "SHORT":
+
+        distance = resistance_price - current
+
+        if distance < 0:
+
+            reject_reason = "Already above resistance"
+
+        elif distance <= atr * 0.50:
+
+            if structure == "DOWNTREND":
+
+                confirmed = True
+
+                quality = "HIGH"
+
+                confirm_reason = "Retest resistance confirmed"
+
+            else:
+
+                quality = "MEDIUM"
+
+                reject_reason = "Trend not bearish"
+
+        elif distance <= atr:
+
+            quality = "MEDIUM"
+
+            reject_reason = "Far from resistance"
+
+        else:
+
+            quality = "LOW"
+
+   

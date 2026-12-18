@@ -1,57 +1,73 @@
 # ============================================================
-# MEMEHUNTER AI V2
-# BINANCE FUTURES GAINER LOSER SCANNER V1
+# MemeHunter V7.5
+# Binance Futures Scanner
+# ============================================================
+
+"""
+Provides:
+
+Top 50 Gainers
+Top 50 Losers
+
+No strategy.
+No scoring.
+"""
+
+
+from api.binance_client import safe_request
+
+
+
+# ============================================================
+# Filter
 # ============================================================
 
 
-import requests
+BLACKLIST = [
+
+    "BTCUSDT",
+
+    "ETHUSDT",
+
+    "BNBUSDT",
+
+    "SOLUSDT",
+
+    "USDCUSDT"
+
+]
 
 
 
-BASE_URL = "https://fapi.binance.com"
-
+# ============================================================
+# All Futures Tickers
+# ============================================================
 
 
 def get_all_futures_symbols():
 
 
-    try:
+    data = safe_request(
+
+        "/fapi/v1/ticker/24hr"
+
+    )
 
 
-        url = BASE_URL + "/fapi/v1/ticker/24hr"
-
-
-        response = requests.get(
-
-            url,
-
-            timeout=10
-
-        )
-
-
-        data = response.json()
-
-
-
-        return data
-
-
-
-    except Exception as e:
-
-
-        print(
-            "FUTURES SYMBOL ERROR:",
-            e
-        )
-
+    if not data:
 
         return []
 
 
+    return data
 
 
+
+
+
+# ============================================================
+# Top Gainers
+# ============================================================
 
 
 def get_top_gainers(limit=50):
@@ -69,37 +85,65 @@ def get_top_gainers(limit=50):
 
 
         symbol = item.get(
+
             "symbol"
-        )
 
-
-        change = float(
-            item.get(
-                "priceChangePercent",
-                0
-            )
         )
 
 
 
-        if symbol.endswith(
+        if not symbol.endswith(
+
             "USDT"
+
         ):
 
+            continue
 
-            results.append({
 
-                "symbol": symbol,
 
-                "change": change
+        if symbol in BLACKLIST:
 
-            })
+            continue
+
+
+
+        try:
+
+            change = float(
+
+                item.get(
+
+                    "priceChangePercent",
+
+                    0
+
+                )
+
+            )
+
+
+        except Exception:
+
+            continue
+
+
+
+        results.append({
+
+            "symbol": symbol,
+
+            "change": change
+
+        })
 
 
 
     results.sort(
 
-        key=lambda x: x["change"],
+        key=lambda x:
+
+        x["change"],
 
         reverse=True
 
@@ -112,6 +156,9 @@ def get_top_gainers(limit=50):
 
 
 
+# ============================================================
+# Top Losers
+# ============================================================
 
 
 def get_top_losers(limit=50):
@@ -129,95 +176,67 @@ def get_top_losers(limit=50):
 
 
         symbol = item.get(
+
             "symbol"
-        )
 
-
-        change = float(
-            item.get(
-                "priceChangePercent",
-                0
-            )
         )
 
 
 
-        if symbol.endswith(
+        if not symbol.endswith(
+
             "USDT"
+
         ):
 
+            continue
 
-            results.append({
 
-                "symbol": symbol,
 
-                "change": change
+        if symbol in BLACKLIST:
 
-            })
+            continue
+
+
+
+        try:
+
+            change = float(
+
+                item.get(
+
+                    "priceChangePercent",
+
+                    0
+
+                )
+
+            )
+
+
+        except Exception:
+
+            continue
+
+
+
+        results.append({
+
+            "symbol": symbol,
+
+            "change": change
+
+        })
 
 
 
     results.sort(
 
-        key=lambda x: x["change"]
+        key=lambda x:
+
+        x["change"]
 
     )
 
 
     return results[:limit]
-
-
-
-
-
-
-def get_reversal_candidates():
-
-
-
-    gainers = get_top_gainers(
-        50
-    )
-
-
-    losers = get_top_losers(
-        50
-    )
-
-
-
-    candidates = []
-
-
-
-    for item in gainers:
-
-
-        candidates.append({
-
-            "symbol": item["symbol"],
-
-            "type": "PUMP",
-
-            "change": item["change"]
-
-        })
-
-
-
-    for item in losers:
-
-
-        candidates.append({
-
-            "symbol": item["symbol"],
-
-            "type": "DUMP",
-
-            "change": item["change"]
-
-        })
-
-
-
-    return candidates

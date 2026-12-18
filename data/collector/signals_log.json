@@ -1,0 +1,29 @@
+[
+  {
+    "timestamp": "2026-08-17T20:18:59.620950",
+    "symbol": "CYSUSDT",
+    "direction": "WATCH",
+    "level": "IGNORE",
+    "score": 87.77,
+    "confidence": 0.0,
+    "volume_ratio": 2.51,
+    "volume_acceleration": 0.35,
+    "oi_value": 1250000.0,
+    "oi_relationship": "STRONG",
+    "oi_strength": 80.0,
+    "oi_change": 0.0,
+    "funding": 0.0,
+    "oi_momentum": 0.0,
+    "sweep_detected": false,
+    "sweep_type": null,
+    "sweep_price": null,
+    "ai_approved": true,
+    "ai_confidence": 90.0,
+    "reasons": [
+      "24H Dump",
+      "Strong OI/Volume Relationship",
+      "BULLISH_STRUCTURE"
+    ],
+    "collected_at": "2026-08-17T20:18:59.620950"
+  }
+]

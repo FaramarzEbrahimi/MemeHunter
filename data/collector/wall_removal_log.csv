@@ -1,0 +1,33 @@
+timestamp,symbol,bid_wall_detected,ask_wall_detected,removal_detected,removal_type,bid_walls,ask_walls,removed_walls,new_walls
+2026-08-17T12:53:57.971728,STARUSDT,True,False,False,NONE,"[{""price"": 0.10863, ""quantity"": 2537.0, ""ratio"": 3.1216931216931214}]",[],[],"[{""side"": ""BID"", ""prices"": [0.10863]}]"
+2026-08-17T13:19:24.664598,TAGUSDT,True,False,False,NONE,"[{""price"": 0.001034, ""quantity"": 9246403.0, ""ratio"": 3.964575578545652}]",[],[],"[{""side"": ""BID"", ""prices"": [0.001034]}]"
+2026-08-17T14:04:02.766584,GPSUSDT,True,True,False,NONE,"[{""price"": 0.015877, ""quantity"": 86456.0, ""ratio"": 3.7275077013285736}]","[{""price"": 0.01589, ""quantity"": 128208.0, ""ratio"": 4.219450386703966}, {""price"": 0.015906, ""quantity"": 124537.0, ""ratio"": 4.098634194503867}]",[],"[{""side"": ""BID"", ""prices"": [0.015877]}, {""side"": ""ASK"", ""prices"": [0.01589, 0.015906]}]"
+2026-08-17T14:17:33.820409,STARUSDT,True,True,False,NONE,"[{""price"": 0.12029, ""quantity"": 4986.0, ""ratio"": 3.5198192792347607}, {""price"": 0.12024, ""quantity"": 4658.0, ""ratio"": 3.2882707987716637}]","[{""price"": 0.12068, ""quantity"": 4152.0, ""ratio"": 3.707970529135968}]",[],"[{""side"": ""BID"", ""prices"": [0.12029, 0.12024]}, {""side"": ""ASK"", ""prices"": [0.12068]}]"
+2026-08-17T14:23:41.620020,DIAUSDT,False,True,False,NONE,[],"[{""price"": 0.1464, ""quantity"": 58932.0, ""ratio"": 3.4845747904625344}]",[],"[{""side"": ""ASK"", ""prices"": [0.1464]}]"
+2026-08-17T14:26:33.237721,STARUSDT,True,True,False,NONE,"[{""price"": 0.1207, ""quantity"": 7255.0, ""ratio"": 7.186370164924967}]","[{""price"": 0.12115, ""quantity"": 11242.0, ""ratio"": 6.281499692685925}]",[],"[{""side"": ""BID"", ""prices"": [0.1207]}, {""side"": ""ASK"", ""prices"": [0.12115]}]"
+2026-08-17T15:41:24.268300,VELVETUSDT,True,False,False,NONE,"[{""price"": 0.723, ""quantity"": 3496.0, ""ratio"": 5.016141760528015}]",[],[],"[{""side"": ""BID"", ""prices"": [0.723]}]"
+2026-08-17T15:41:46.268328,STARUSDT,False,True,False,NONE,[],"[{""price"": 0.12395, ""quantity"": 4913.0, ""ratio"": 3.545756351039261}]",[],"[{""side"": ""ASK"", ""prices"": [0.12395]}]"
+2026-08-17T15:47:00.638609,VELVETUSDT,True,True,False,NONE,"[{""price"": 0.7322, ""quantity"": 1511.0, ""ratio"": 3.031397331728358}]","[{""price"": 0.735, ""quantity"": 2118.0, ""ratio"": 3.222027839050734}]",[],"[{""side"": ""BID"", ""prices"": [0.7322]}, {""side"": ""ASK"", ""prices"": [0.735]}]"
+2026-08-17T15:53:34.500294,POWERUSDT,True,False,False,NONE,"[{""price"": 0.09174, ""quantity"": 7571.0, ""ratio"": 3.0433122299266406}, {""price"": 0.0917, ""quantity"": 7922.0, ""ratio"": 3.1844035775298964}]",[],[],"[{""side"": ""BID"", ""prices"": [0.09174, 0.0917]}]"
+2026-08-17T15:53:48.990392,GPSUSDT,True,True,False,NONE,"[{""price"": 0.016941, ""quantity"": 137702.0, ""ratio"": 5.523368684518748}]","[{""price"": 0.016959, ""quantity"": 173125.0, ""ratio"": 4.025811702467808}, {""price"": 0.016971, ""quantity"": 149609.0, ""ratio"": 3.47897567072639}]",[],"[{""side"": ""BID"", ""prices"": [0.016941]}, {""side"": ""ASK"", ""prices"": [0.016959, 0.016971]}]"
+2026-08-17T16:08:57.012277,CYSUSDT,False,False,False,NONE,[],[],[],[]
+2026-08-17T16:58:41.775533,ONGUSDT,False,True,False,NONE,[],"[{""price"": 0.0595, ""quantity"": 317276.0, ""ratio"": 8.919563237262023}]",[],"[{""side"": ""ASK"", ""prices"": [0.0595]}]"
+2026-08-17T17:00:51.827693,PORTALUSDT,False,False,False,NONE,[],[],[],[]
+2026-08-17T17:03:15.340396,PORTALUSDT,False,True,False,NONE,[],"[{""price"": 0.01712, ""quantity"": 687002.4, ""ratio"": 3.5691948080502054}]",[],"[{""side"": ""ASK"", ""prices"": [0.01712]}]"
+2026-08-17T17:21:48.496614,CYSUSDT,False,True,False,NONE,[],"[{""price"": 0.5073, ""quantity"": 5656.0, ""ratio"": 3.1669419636607965}]",[],"[{""side"": ""ASK"", ""prices"": [0.5073]}]"
+2026-08-17T17:31:42.073366,CBRSUSDT,True,True,False,NONE,"[{""price"": 250.49, ""quantity"": 4.81, ""ratio"": 3.851080864691753}]","[{""price"": 250.52, ""quantity"": 2.75, ""ratio"": 6.4402810304449645}, {""price"": 250.67, ""quantity"": 3.25, ""ratio"": 7.611241217798594}]",[],"[{""side"": ""BID"", ""prices"": [250.49]}, {""side"": ""ASK"", ""prices"": [250.52, 250.67]}]"
+2026-08-17T17:31:58.275048,BEATUSDT,False,False,False,NONE,[],[],[],[]
+2026-08-17T17:32:24.090993,GPSUSDT,True,False,False,NONE,"[{""price"": 0.015975, ""quantity"": 1909785.0, ""ratio"": 13.363709455643935}]",[],[],"[{""side"": ""BID"", ""prices"": [0.015975]}]"
+2026-08-17T17:37:27.618048,GPSUSDT,False,False,False,NONE,[],[],[],[]
+2026-08-17T17:37:42.675670,SNXXUSDT,False,False,False,NONE,[],[],[],[]
+2026-08-17T17:37:52.443421,CSOPSKHYNIX2LUSDT,False,True,False,NONE,[],"[{""price"": 5.192, ""quantity"": 9728.67, ""ratio"": 17.84319137834113}]",[],"[{""side"": ""ASK"", ""prices"": [5.192]}]"
+2026-08-17T17:38:01.048502,CSOPSAMSUNG2LUSDT,False,True,False,NONE,[],"[{""price"": 11.81, ""quantity"": 358.89, ""ratio"": 3.2433384995639574}, {""price"": 11.87, ""quantity"": 365.3, ""ratio"": 3.3012665549073916}]",[],"[{""side"": ""ASK"", ""prices"": [11.81, 11.87]}]"
+2026-08-17T17:38:17.234900,BICOUSDT,False,False,False,NONE,[],[],[],[]
+2026-08-17T17:57:16.858495,CYSUSDT,True,False,False,NONE,"[{""price"": 0.4933, ""quantity"": 6342.0, ""ratio"": 3.0302451144345164}]",[],[],"[{""side"": ""BID"", ""prices"": [0.4933]}]"
+2026-08-17T17:57:36.367125,COWUSDT,False,False,False,NONE,[],[],[],[]
+2026-08-17T17:57:48.458037,EULUSDT,False,True,False,NONE,[],"[{""price"": 1.2493, ""quantity"": 942.8, ""ratio"": 3.5508351693877938}, {""price"": 1.2498, ""quantity"": 921.7, ""ratio"": 3.471366966084779}]",[],"[{""side"": ""ASK"", ""prices"": [1.2493, 1.2498]}]"
+2026-08-17T18:57:55.220142,GPSUSDT,False,True,False,NONE,[],"[{""price"": 0.0159, ""quantity"": 1930790.0, ""ratio"": 13.880789083955197}]",[],"[{""side"": ""ASK"", ""prices"": [0.0159]}]"
+2026-08-17T18:58:04.164279,SNXXUSDT,False,False,False,NONE,[],[],[],[]
+2026-08-17T18:58:22.894150,CYSUSDT,False,False,False,NONE,[],[],[],[]
+2026-08-17T18:58:41.357605,BEATUSDT,False,False,False,NONE,[],[],[],[]
+2026-08-17T19:05:26.147826,CYSUSDT,False,True,False,NONE,[],"[{""price"": 0.4759, ""quantity"": 22609.0, ""ratio"": 7.118030412744388}]",[],"[{""side"": ""ASK"", ""prices"": [0.4759]}]"
