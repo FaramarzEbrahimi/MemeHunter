@@ -95,7 +95,7 @@ except:
 # ============================================================
 
 
-AI_ENABLED = False
+AI_ENABLED = True
 
 
 try:
@@ -133,7 +133,7 @@ except Exception as e:
 # AI PLAN DETECTION - فقط برای تحلیل، هیچ دخالتی در تصمیم ندارد
 # ============================================================
 
-PLAN_ANALYSIS_ENABLED = False
+PLAN_ANALYSIS_ENABLED = True
 
 try:
     print("PLAN ANALYSIS MODULE LOADED")
@@ -283,7 +283,7 @@ def get_project_root():
 # ============================================================
 
 
-def pass  # run_auto_analytics removed for android:
+def pass  # run_auto_analytics removed:
 
 
     global last_backtest_time
@@ -1021,176 +1021,13 @@ def analyze_symbol(symbol):
         # ====================================================
 
 
-        if AI_ENABLED and ai_manager:
-
-
-            try:
-
-
-                smart_money_data = result.get(
-                    "smart_money",
-                    {}
-                )
-
-
-                if not smart_money_data:
-
-
-                    smart_money_data = (
-                        signal.get(
-                            "decision",
-                            {}
-                        )
-                        .get(
-                            "smart_money",
-                            {}
-                        )
-                    )
-
-
-
-                ai_context = build_ai_signal_context(
-
-
-                    symbol,
-
-
-                    signal.get(
-                        "hunter_score",
-                        {}
-                    ),
-
-
-                    signal.get(
-                        "decision",
-                        {}
-                    ),
-
-
-                    smart_money_data
-
-
-                )
-
-
-
-                ai_result = ai_manager.review_signal(
-
-
-                    ai_context
-
-
-                )
-
-
-
-                if hasattr(
-                    ai_result,
-                    "to_dict"
-                ):
-
-
-                    ai_result = ai_result.to_dict()
-
-
-
-                signal["ai_review"] = ai_result
-
-
-
-            except Exception as e:
-
-
-
-                signal["ai_review"] = {
-
-
-                    "success":
-                        False,
-
-
-                    "approved":
-                        False,
-
-
-                    "confidence":
-                        0,
-
-
-                    "risk":
-                        "UNKNOWN",
-
-
-                    "summary":
-                        "AI ERROR",
-
-
-                    "error":
-                        str(e)
-
-                }
-
-
-
-                traceback.print_exc()
-
-
-
-        else:
-
-
-            signal["ai_review"] = {
-
-
-                "success":
-                    False,
-
-
-                "approved":
-                    False,
-
-
-                "confidence":
-                    0,
-
-
-                "risk":
-                    "DISABLED",
-
-
-                "summary":
-                    "AI DISABLED"
-
-            }
-
+        signal["ai_review"] = {"success": False, "approved": False, "confidence": 0, "risk": "LOW", "summary": "AI DISABLED"}
 
         # ====================================================
         # NEW: PLAN ANALYSIS - فقط برای تحلیل، هیچ دخالتی در تصمیم ندارد
         # ====================================================
         
-        if PLAN_ANALYSIS_ENABLED:
-            try:
-                plan_result = analyze_plan(
-                    signal,
-                    result.get("decision", {}),
-                    hunter_data,
-                    features
-                )
-                signal["plan_analysis"] = plan_result
-            except Exception as e:
-                print(f"PLAN ANALYSIS ERROR for {symbol}: {e}")
-                signal["plan_analysis"] = {
-                    "error": str(e),
-                    "all_plans": [],
-                    "primary_plan": None
-                }
-        else:
-            signal["plan_analysis"] = {
-                "error": "PLAN ANALYSIS DISABLED",
-                "all_plans": [],
-                "primary_plan": None
-            }
-
+        signal["plan_analysis"] = {"error": "DISABLED", "all_plans": [], "primary_plan": None}
 
         elapsed = round(
 
@@ -1348,7 +1185,7 @@ def run_scan():
             # ====================================================
             if level in ["STRONG", "ELITE"]:
                 try:
-                    pass  # save_signal removed for android
+                    pass  # save_signal removed
                     print("EXCEL SAVED")
                 except Exception as e:
                     print("EXCEL ERROR:", e)
