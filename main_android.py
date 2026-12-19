@@ -283,7 +283,7 @@ def get_project_root():
 # ============================================================
 
 
-def # run_auto_analytics removed for android:
+def pass  # run_auto_analytics removed for android:
 
 
     global last_backtest_time
@@ -1348,7 +1348,7 @@ def run_scan():
             # ====================================================
             if level in ["STRONG", "ELITE"]:
                 try:
-                    # save_signal removed for android
+                    pass  # save_signal removed for android
                     print("EXCEL SAVED")
                 except Exception as e:
                     print("EXCEL ERROR:", e)
