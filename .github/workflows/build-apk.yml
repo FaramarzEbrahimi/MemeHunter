@@ -11,10 +11,9 @@ jobs:
         run: |
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
           mkdir -p "$SDK_DIR/tools/bin"
-          REAL_SDKMANAGER=$(find / -name "sdkmanager" -type f 2>/dev/null | grep -v ".buildozer" | head -1)
+          REAL_SDKMANAGER=$(find / -name "sdkmanager" -type f 2>/dev/null | head -1)
           echo "REAL_SDKMANAGER=$REAL_SDKMANAGER"
-          if [ -n "$REAL_SDKMANAGER" ]; then
-            cat > "$SDK_DIR/tools/bin/sdkmanager" << SCRIPT
+          cat > "$SDK_DIR/tools/bin/sdkmanager" << SCRIPT
           #!/bin/bash
           if [[ "\$*" == *"--list"* ]]; then
             "$REAL_SDKMANAGER" "\$@" | grep -v "rc"
@@ -22,8 +21,7 @@ jobs:
             "$REAL_SDKMANAGER" "\$@"
           fi
           SCRIPT
-            chmod +x "$SDK_DIR/tools/bin/sdkmanager"
-          fi
+          chmod +x "$SDK_DIR/tools/bin/sdkmanager"
           echo "android.sdk_path = $SDK_DIR" >> buildozer.spec
           echo "android.skip_update = True" >> buildozer.spec
           echo "android.accept_sdk_license = True" >> buildozer.spec
