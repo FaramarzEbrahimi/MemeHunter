@@ -11,12 +11,14 @@ jobs:
         run: |
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
           mkdir -p "$SDK_DIR/tools/bin"
-          cat > "$SDK_DIR/tools/bin/sdkmanager" << 'SCRIPT'
+          REAL_SDKMANAGER=$(find / -name "sdkmanager" -type f 2>/dev/null | head -1)
+          echo "Found sdkmanager at: $REAL_SDKMANAGER"
+          cat > "$SDK_DIR/tools/bin/sdkmanager" << SCRIPT
           #!/bin/bash
-          if [[ "$*" == *"--list"* ]]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$@" | grep -v "rc"
+          if [[ "\$*" == *"--list"* ]]; then
+            "$REAL_SDKMANAGER" "\$@" | grep -v "rc"
           else
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$@"
+            "$REAL_SDKMANAGER" "\$@"
           fi
           SCRIPT
           chmod +x "$SDK_DIR/tools/bin/sdkmanager"
