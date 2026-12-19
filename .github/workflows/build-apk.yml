@@ -9,11 +9,22 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build APK
         run: |
-          SDK_DIR=$(find / -type d -name "android-sdk" 2>/dev/null | head -1)
-          echo "SDK_DIR=$SDK_DIR"
-          if [ -n "$SDK_DIR" ]; then
-            echo "android.sdk_path = $SDK_DIR" >> buildozer.spec
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          mkdir -p "$SDK_DIR/tools/bin"
+          REAL_SDKMANAGER=$(find / -name "sdkmanager" -type f 2>/dev/null | grep -v ".buildozer" | head -1)
+          echo "REAL_SDKMANAGER=$REAL_SDKMANAGER"
+          if [ -n "$REAL_SDKMANAGER" ]; then
+            cat > "$SDK_DIR/tools/bin/sdkmanager" << SCRIPT
+          #!/bin/bash
+          if [[ "\$*" == *"--list"* ]]; then
+            "$REAL_SDKMANAGER" "\$@" | grep -v "rc"
+          else
+            "$REAL_SDKMANAGER" "\$@"
           fi
+          SCRIPT
+            chmod +x "$SDK_DIR/tools/bin/sdkmanager"
+          fi
+          echo "android.sdk_path = $SDK_DIR" >> buildozer.spec
           echo "android.skip_update = True" >> buildozer.spec
           echo "android.accept_sdk_license = True" >> buildozer.spec
           buildozer -v android debug
