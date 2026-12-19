@@ -19,11 +19,12 @@ jobs:
           unzip -q cmdline-tools.zip
           mkdir -p cmdline-tools/latest
           mv cmdline-tools/bin cmdline-tools/lib cmdline-tools/NOTICE.txt cmdline-tools/source.properties cmdline-tools/latest/ 2>/dev/null || true
-          mkdir -p tools/bin
-          cp cmdline-tools/latest/bin/sdkmanager tools/bin/
-          chmod +x tools/bin/sdkmanager
-          yes | tools/bin/sdkmanager --licenses || true
-          tools/bin/sdkmanager "build-tools;33.0.0" "platforms;android-33" "platform-tools"
+          mkdir -p tools
+          cp -r cmdline-tools/latest tools/latest
+          ln -s tools/latest/bin tools/bin
+          chmod +x tools/latest/bin/sdkmanager
+          yes | tools/latest/bin/sdkmanager --licenses || true
+          tools/latest/bin/sdkmanager "build-tools;33.0.0" "platforms;android-33" "platform-tools"
       - name: Install Buildozer
         run: |
           python3 -m venv /venv
