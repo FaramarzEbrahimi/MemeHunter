@@ -42,7 +42,9 @@ jobs:
           echo "android.skip_update = True" >> buildozer.spec
           echo "android.accept_sdk_license = True" >> buildozer.spec
       - name: Build APK
-        run: buildozer -v android debug
+        run: |
+          rm -rf .buildozer/android/platform/python-for-android/
+          buildozer -v android debug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
