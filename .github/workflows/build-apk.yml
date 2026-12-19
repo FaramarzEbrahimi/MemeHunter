@@ -54,6 +54,10 @@ jobs:
           echo "android.sdk_path = $SDK_DIR" >> buildozer.spec
           echo "android.skip_update = True" >> buildozer.spec
           echo "android.accept_sdk_license = True" >> buildozer.spec
+          mkdir -p "$SDK_DIR/licenses"
+          for f in /opt/android-sdk/licenses/*; do
+            cp "$f" "$SDK_DIR/licenses/" 2>/dev/null || true
+          done
           buildozer -v android debug
       - name: Upload APK
         uses: actions/upload-artifact@v4
