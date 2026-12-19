@@ -9,7 +9,7 @@
 # ============================================================
 
 
-import requests
+import requests_compat as requests
 
 from config import BINANCE_FUTURES_URL
 

@@ -8,7 +8,7 @@ Communication layer between MemeHunter AI and Ollama
 
 
 import time
-import requests
+import requests_compat as requests
 
 
 from ..ai_config import (

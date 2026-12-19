@@ -13,7 +13,7 @@
 
 import logging
 import time
-import requests
+import requests_compat as requests
 import json
 import os
 from datetime import datetime

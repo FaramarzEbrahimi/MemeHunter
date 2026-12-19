@@ -7,11 +7,11 @@
 # FIX: All timeouts consistent
 # ============================================================
 
-import requests
+import requests_compat as requests
 import time
 import logging
 import threading
-from requests.adapters import HTTPAdapter
+from requests_compat import _HttpAdapter as HTTPAdapter
 from urllib3.util.retry import Retry
 from config import BINANCE_FUTURES_URL
 

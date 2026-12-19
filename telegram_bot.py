@@ -8,7 +8,7 @@
 # FIX: Added async support for better performance
 # ============================================================
 
-import requests
+import requests_compat as requests
 import time
 import json
 import os
