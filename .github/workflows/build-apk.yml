@@ -11,10 +11,11 @@ jobs:
         run: |
           SDK_DIR=$(find / -type d -name "android-sdk" 2>/dev/null | head -1)
           echo "SDK_DIR=$SDK_DIR"
-          echo "android.sdk_path = $SDK_DIR" >> buildozer.spec
+          if [ -n "$SDK_DIR" ]; then
+            echo "android.sdk_path = $SDK_DIR" >> buildozer.spec
+          fi
           echo "android.skip_update = True" >> buildozer.spec
           echo "android.accept_sdk_license = True" >> buildozer.spec
-          echo "warn_on_root = 0" >> buildozer.spec
           buildozer -v android debug
       - name: Upload APK
         uses: actions/upload-artifact@v4
