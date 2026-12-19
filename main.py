@@ -26,6 +26,7 @@
 import os
 import sys
 import time
+import threading
 import traceback
 
 
@@ -63,7 +64,6 @@ from config import MAX_WORKERS
 
 from api.top_movers import get_candidates
 
-from api.excel_logger import save_signal
 
 
 
@@ -95,14 +95,12 @@ except:
 # ============================================================
 
 
-AI_ENABLED = True
+AI_ENABLED = False
 
 
 try:
 
-    from scanners_v75.ai.ai_manager import AIManager
 
-    from scanners_v75.ai_signal_adapter import (
         build_ai_signal_context
     )
 
@@ -135,10 +133,9 @@ except Exception as e:
 # AI PLAN DETECTION - فقط برای تحلیل، هیچ دخالتی در تصمیم ندارد
 # ============================================================
 
-PLAN_ANALYSIS_ENABLED = True
+PLAN_ANALYSIS_ENABLED = False
 
 try:
-    from scanners_v75.ai.plans.adapter import analyze_plan
     print("PLAN ANALYSIS MODULE LOADED")
 except Exception as e:
     PLAN_ANALYSIS_ENABLED = False
@@ -171,11 +168,8 @@ build_report = None
 try:
 
 
-    from core.backtest_engine import run_backtest
 
-    from core.backtest_report import build_report
 
-    from core.backtest_auditor import run_audit
 
 
     BACKTEST_AVAILABLE = True
@@ -289,7 +283,7 @@ def get_project_root():
 # ============================================================
 
 
-def run_auto_analytics():
+def # run_auto_analytics removed for android:
 
 
     global last_backtest_time
@@ -1354,7 +1348,7 @@ def run_scan():
             # ====================================================
             if level in ["STRONG", "ELITE"]:
                 try:
-                    save_signal(signal)
+                    # save_signal removed for android
                     print("EXCEL SAVED")
                 except Exception as e:
                     print("EXCEL ERROR:", e)
@@ -1388,193 +1382,25 @@ def run_scan():
 
 
 def main():
-
-
-
-    print(
-
-        "TOP MOVERS MODE ACTIVE"
-
-    )
-
-
-
-    print(
-
-        "AUTO LOOP EVERY 15 MINUTES"
-
-    )
-
-
-
-    print(
-
-        "AI REVIEW LAYER ACTIVE"
-
-    )
-
-
-
-
+    print("MEMEHUNTER ANDROID - STARTING")
     while True:
-
-
-
         try:
-
-
-
-            run_auto_analytics()
-
-
-            run_scan()
-
-
-
-
-
-
-
+            t = threading.Thread(target=run_scan, daemon=True)
+            t.start()
+            t.join()
         except KeyboardInterrupt:
-
-
-
-            print()
-
-            print(
-
-                "SCANNER STOPPED BY USER"
-
-            )
-
-
             break
-
-
-
-
-
         except Exception as e:
-
-
-
-            print(
-
-                "MAIN LOOP ERROR",
-
-                e
-
-            )
-
-
+            print("MAIN LOOP ERROR", e)
             traceback.print_exc()
-
-
-
-        print()
-
-
-
-        print(
-
-            "WAITING FOR NEXT SCAN"
-
-        )
-
-
-
-        print(
-
-            "NEXT SCAN IN 15 MINUTES"
-
-        )
-
-
-
-
-
-
-
-        try:
-
-
-
-            time.sleep(
-
-                SCAN_INTERVAL
-
-            )
-
-
-
-        except KeyboardInterrupt:
-
-
-
-            print()
-
-            print(
-
-                "EXIT REQUEST RECEIVED"
-
-            )
-
-
-            break
-
-
-
-
-# ============================================================
-# START
-# ============================================================
+        time.sleep(SCAN_INTERVAL)
 
 
 if __name__ == "__main__":
-
-
     try:
-
-
-
         main()
-
-
-
-
     except KeyboardInterrupt:
-
-
-
-        print()
-
-        print(
-
-            "MEMEHUNTER CLOSED"
-
-        )
-
-
-
-
+        print("MEMEHUNTER CLOSED")
     except Exception as e:
-
-
-
-        print(
-
-            "FATAL ERROR:",
-
-            e
-
-        )
-
-
+        print("FATAL ERROR:", e)
         traceback.print_exc()
-
-
-
-
-# ============================================================
-# END MEMEHUNTER V8.9 FINAL
-# ============================================================

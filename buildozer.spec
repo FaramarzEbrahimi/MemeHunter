@@ -5,13 +5,13 @@ package.domain = org.memehunter
 source.dir = .
 source.include_exts = py,png,jpg,kv,atlas,json,txt
 version = 1.0
-requirements = python3,urllib3
+requirements = python3,urllib3,kivy==2.3.0
 orientation = portrait
 fullscreen = 0
 android.permissions = INTERNET
 android.api = 33
-android.minapi = 24
-android.archs = arm64-v8a
+android.minapi = 21
+android.archs = armeabi-v7a arm64-v8a
 android.allow_backup = True
 android.logcat_filters = *:S
 [buildozer]
