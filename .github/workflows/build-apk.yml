@@ -3,48 +3,12 @@ on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
+    container:
+      image: kivy/buildozer:latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.10'
-      - name: Force Java 17
-        run: |
-          echo "JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64" >> $GITHUB_ENV
-          echo "/usr/lib/jvm/java-17-openjdk-amd64/bin" >> $GITHUB_PATH
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 cmake libffi-dev libssl-dev libltdl-dev
-          pip install buildozer cython==0.29.33
-      - name: Prepare SDK for p4a
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;33.0.0" "platforms;android-33" "platform-tools"
-          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
-          rm -rf "$SDK_DIR"
-          mkdir -p "$SDK_DIR"
-          cp -r "$ANDROID_HOME/cmdline-tools" "$SDK_DIR/"
-          cp -r "$ANDROID_HOME/build-tools" "$SDK_DIR/"
-          cp -r "$ANDROID_HOME/platforms" "$SDK_DIR/"
-          cp -r "$ANDROID_HOME/platform-tools" "$SDK_DIR/" 2>/dev/null || true
-          mkdir -p "$SDK_DIR/tools/bin"
-          cat > "$SDK_DIR/tools/bin/sdkmanager" << 'SCRIPT'
-          #!/bin/bash
-          if [[ "$*" == *"--list"* ]]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$@" | grep -v "rc"
-          else
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$@"
-          fi
-          SCRIPT
-          chmod +x "$SDK_DIR/tools/bin/sdkmanager"
-          echo "android.sdk_path = $SDK_DIR" >> buildozer.spec
-          echo "android.skip_update = True" >> buildozer.spec
-          echo "android.accept_sdk_license = True" >> buildozer.spec
       - name: Build APK
-        run: |
-          rm -rf .buildozer/android/platform/python-for-android/
-          buildozer -v android debug
+        run: buildozer -v android debug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
