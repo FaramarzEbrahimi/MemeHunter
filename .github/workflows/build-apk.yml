@@ -33,7 +33,25 @@ jobs:
           export PATH=$JAVA_HOME/bin:$PATH
           export ANDROID_HOME=/opt/android-sdk
           export ANDROID_SDK_ROOT=/opt/android-sdk
-          echo "android.sdk_path = /opt/android-sdk" >> buildozer.spec
+          SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
+          rm -rf "$SDK_DIR"
+          mkdir -p "$SDK_DIR"
+          cp -r /opt/android-sdk/cmdline-tools "$SDK_DIR/"
+          cp -r /opt/android-sdk/build-tools "$SDK_DIR/"
+          cp -r /opt/android-sdk/platforms "$SDK_DIR/"
+          cp -r /opt/android-sdk/platform-tools "$SDK_DIR/" 2>/dev/null || true
+          mkdir -p "$SDK_DIR/tools/bin"
+          REAL_SDKMANAGER=$(find /opt/android-sdk -name "sdkmanager" -type f 2>/dev/null | head -1)
+          cat > "$SDK_DIR/tools/bin/sdkmanager" << SCRIPT
+          #!/bin/bash
+          if [[ "\$*" == *"--list"* ]]; then
+            "$REAL_SDKMANAGER" "\$@" | grep -v "rc"
+          else
+            "$REAL_SDKMANAGER" "\$@"
+          fi
+          SCRIPT
+          chmod +x "$SDK_DIR/tools/bin/sdkmanager"
+          echo "android.sdk_path = $SDK_DIR" >> buildozer.spec
           echo "android.skip_update = True" >> buildozer.spec
           echo "android.accept_sdk_license = True" >> buildozer.spec
           buildozer -v android debug
