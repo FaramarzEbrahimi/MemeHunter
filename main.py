@@ -278,3 +278,4 @@ if __name__ == "__main__":
     except Exception as e:
         print("FATAL ERROR:", e)
         traceback.print_exc()
+import mini_pandas
