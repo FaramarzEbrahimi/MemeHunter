@@ -18,3 +18,4 @@ p4a.branch = develop
 [buildozer]
 log_level = 2
 warn_on_root = 0
+android.ndk_api = 24
