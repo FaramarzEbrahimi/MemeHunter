@@ -6,7 +6,7 @@ MemeHunter V8.9 - Feature Significance Analysis
 و Featureهای بی‌اثر را برای حذف یا تعدیل وزن شناسایی می‌کند.
 """
 
-import pandas as pd
+import mini_pandas as pd
 import numpy as np
 from pathlib import Path
 from datetime import datetime

@@ -1,7 +1,7 @@
 # core/backtest_integrity.py
 # نسخه ۲.۲ - رفع مشکل داده‌های ناقص کندل
 
-import pandas as pd
+import mini_pandas as pd
 import numpy as np
 from datetime import datetime
 import os

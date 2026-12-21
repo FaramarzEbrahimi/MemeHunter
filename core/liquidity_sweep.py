@@ -2,7 +2,7 @@
 # شناسایی و بهره‌برداری از الگوهای شکار نقدینگی
 # نسخه V2 با پشتیبانی از Order Book و ATR پویا
 
-import pandas as pd
+import mini_pandas as pd
 import numpy as np
 from typing import Dict, List, Tuple, Optional
 from datetime import datetime

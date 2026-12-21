@@ -3,7 +3,7 @@
 # TECHNICAL INDICATORS ENGINE
 # ============================================================
 
-import pandas as pd
+import mini_pandas as pd
 
 from config import (
     RSI_PERIOD,
