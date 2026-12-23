@@ -7,7 +7,7 @@ MemeHunter V8.9 - Feature Significance Analysis
 """
 
 import mini_pandas as pd
-import numpy as np
+import mini_numpy as np
 from pathlib import Path
 from datetime import datetime
 import json

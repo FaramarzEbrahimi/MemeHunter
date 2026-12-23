@@ -12,7 +12,7 @@ Tests:
 
 import logging
 import mini_pandas as pd
-import numpy as np
+import mini_numpy as np
 from datetime import datetime, timedelta
 from typing import Dict, Any, List, Optional, Tuple
 from dataclasses import dataclass, field

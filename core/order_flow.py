@@ -12,7 +12,7 @@
 # ============================================================
 
 import mini_pandas as pd
-import numpy as np
+import mini_numpy as np
 from typing import Dict, List, Optional, Any
 from datetime import datetime
 import logging

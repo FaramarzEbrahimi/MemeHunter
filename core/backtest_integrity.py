@@ -2,7 +2,7 @@
 # نسخه ۲.۲ - رفع مشکل داده‌های ناقص کندل
 
 import mini_pandas as pd
-import numpy as np
+import mini_numpy as np
 from datetime import datetime
 import os
 import sys

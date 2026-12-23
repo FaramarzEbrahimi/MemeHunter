@@ -10,8 +10,8 @@
 # - Cumulative pressure detection
 # ============================================================
 
-import pandas as pd
-import numpy as np
+import mini_pandas as pd
+import mini_numpy as np
 from typing import Dict, List, Optional
 
 
